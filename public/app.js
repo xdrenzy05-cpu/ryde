@@ -54,7 +54,8 @@ function authScreen() {
     ${reg ? field('name', 'Full name', 'autocomplete="name"') + field('phone', 'Mobile number', 'type="tel" autocomplete="tel"') +
       `<div class="opts" role="radiogroup" aria-label="I am a"><label class="opt"><input type="radio" name="role" value="renter" checked> Renter</label><label class="opt"><input type="radio" name="role" value="owner"> Car owner</label></div>` : ''}
     ${field('email', 'Email', 'type="email" autocomplete="email"')}
-    ${field('password', 'Password', `type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+    ${field('password', 'Password (at least 8 characters)', `type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+    ${reg ? `<label class="opt"><input type="checkbox" name="agree"> I agree to the privacy notice: my ID, selfie, and trip data are stored securely and used only for rental verification and safety.</label>` : ''}
     <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
   </form>
   <p class="muted">Demo accounts: renter@rydehaul.ph / renter123, owner@rydehaul.ph / owner123, admin@rydehaul.ph / admin123</p></div>`;
@@ -68,7 +69,7 @@ function go() { S.tab = TABS[S.user.role][0][0]; S.view = null; show(); }
 const TABS = {
   renter: [['browse', 'Browse'], ['bookings', 'Bookings'], ['profile', 'Profile']],
   owner: [['fleet', 'Fleet'], ['requests', 'Requests'], ['live', 'Live map'], ['reports', 'Reports']],
-  admin: [['verify', 'Verify'], ['users', 'Users'], ['summary', 'Summary']]
+  admin: [['verify', 'Verify'], ['users', 'Users'], ['summary', 'Summary'], ['audit', 'Audit log']]
 };
 function shell(content) {
   return `<header class="top"><img class="brand-mark" src="logo-mark.png" alt="RydeHaul">
@@ -147,11 +148,14 @@ function trackInfo(t) {
 }
 
 /* ---------- renter screens ---------- */
-const vcard = v => `<article class="card vcard"><div class="tile">${esc(v.type)}</div>
+const vcard = v => {
+  const docsOk = v.docsStatus === 'verified';
+  return `<article class="card vcard"><div class="tile">${esc(v.type)}</div>
   <div class="grow"><h3>${esc(v.name)}</h3><p class="muted">${v.seats} seats · ${esc(v.plate)} · ${v.ownerRating ? '★ ' + v.ownerRating : 'New owner'}</p>
-  <div class="chips"><span class="chip s-${v.status}">${label(v.status)}</span><span class="chip">GPS tracked</span></div></div>
+  <div class="chips"><span class="chip s-${v.status}">${label(v.status)}</span>${docsOk ? '<span class="chip">GPS tracked</span>' : `<span class="chip s-pending">OR/CR ${v.docsStatus === 'pending' ? 'pending' : 'not uploaded'}</span>`}</div></div>
   <div class="price"><b>${peso(v.ratePerDay)}</b><small>per day</small><small>+ ${peso(v.ratePerKm)}/km</small>
-  ${v.status === 'maintenance' ? '' : `<button class="btn sm" data-act="book" data-id="${v.id}">Book</button>`}</div></article>`;
+  ${v.status === 'maintenance' || !docsOk ? '' : `<button class="btn sm" data-act="book" data-id="${v.id}">Book</button>`}</div></article>`;
+};
 function vlist() {
   const q = S.q.toLowerCase();
   const l = S.vehicles.filter(v => (S.type === 'All' || v.type === S.type) && (v.name + v.plate + v.type).toLowerCase().includes(q));
@@ -171,10 +175,16 @@ const SCREENS = {
 
   async book() {
     const v = S.view.vehicle, opts = Object.keys(PLACES).map(p => `<option>${p}</option>`).join('');
+    const drivers = await api(`/vehicles/${v.id}/drivers`);
+    const driverField = `<div id="driverWrap"><label for="driverId">Driver (for with-driver)</label>${drivers.length
+      ? `<select id="driverId" name="driverId">${drivers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`
+      : '<p class="muted">This owner has no verified driver yet. Choose self-drive, or ask the owner to add and verify a driver.</p><input type="hidden" id="driverId" name="driverId" value="">'}</div>`;
     return { html: `<button class="link back" data-act="back">‹ Back</button><h1>Book ${esc(v.name)}</h1>
       <p class="muted">${esc(v.plate)} · ${v.seats} seats · ${peso(v.ratePerDay)}/day + ${peso(v.ratePerKm)}/km</p>
       <form data-form="book" data-oninput="quote" class="stack">
         <div><label for="service">Service</label><select id="service" name="service"><option>Moving</option><option>Hauling</option><option>Travel</option></select></div>
+        <div><label for="driveOption">Rental option</label><select id="driveOption" name="driveOption"><option value="self-drive">Self-drive</option><option value="with-driver">With driver</option></select></div>
+        ${driverField}
         <div class="two"><div><label for="pickup">Pick-up</label><select id="pickup" name="pickup">${opts}</select></div><div><label for="dropoff">Drop-off</label><select id="dropoff" name="dropoff">${opts}</select></div></div>
         <div class="two"><div><label for="start">Start date</label><input id="start" name="start" type="date" min="${today()}" value="${today()}"></div><div><label for="end">Return date</label><input id="end" name="end" type="date" min="${today()}" value="${today()}"></div></div>
         <div class="card" id="quote"></div>
@@ -184,7 +194,12 @@ const SCREENS = {
         <div><span class="lbl">Payment method (demo only, nothing is charged)</span><div class="opts" role="radiogroup">
           ${[['gcash', 'GCash'], ['maya', 'Maya'], ['card', 'Card'], ['cash', 'Cash on pick-up']].map((m, i) => `<label class="opt"><input type="radio" name="method" value="${m[0]}" ${i ? '' : 'checked'}> ${m[1]}</label>`).join('')}</div></div>
         <button class="btn block">Confirm booking</button></form>`,
-      after: () => { $('#dropoff').value = 'Baguio'; quote(); } };
+      after: () => {
+        $('#dropoff').value = 'Baguio';
+        const sync = () => { const w = $('#driverWrap'); if (w) w.style.display = $('#driveOption').value === 'with-driver' ? '' : 'none'; };
+        $('form[data-form=book]').addEventListener('input', sync);
+        sync(); quote();
+      } };
   },
 
   async bookings() {
@@ -197,8 +212,11 @@ const SCREENS = {
     const txt = { none: 'Not uploaded', pending: 'Waiting for admin check', verified: 'Verified', rejected: 'Rejected, upload a clearer photo' }[st];
     return { html: `<h1>Profile</h1><div class="card stack"><h3>${esc(me.name)}</h3><p class="muted">${esc(me.email)} · ${esc(me.phone || 'No phone added')}</p></div>
       <div class="card stack"><div class="row"><h3>Valid ID</h3><span class="chip s-${st === 'none' ? 'none' : st}">${txt}</span></div>
-      <p class="muted">Upload a clear photo of the front of your driver’s license or any valid government-issued ID. Owners can only rent to verified renters.</p>
-      <form data-form="license" class="stack"><input type="file" name="file" accept="image/*" aria-label="ID photo" required><button class="btn">Upload for verification</button></form></div>` };
+      <p class="muted">Upload a clear photo of the front of your driver’s license or any valid government-issued ID, and a selfie holding the same ID. Photos are stored encrypted and seen only by the admin. Owners can only rent to verified renters.</p>
+      <form data-form="license" class="stack">
+        <div><label for="idFile">ID photo</label><input id="idFile" type="file" name="file" accept="image/*" required></div>
+        <div><label for="selfieFile">Selfie holding your ID</label><input id="selfieFile" type="file" name="selfie" accept="image/*" required></div>
+        <button class="btn">Upload for verification</button></form></div>` };
   },
 
   async track() {
@@ -213,15 +231,21 @@ const SCREENS = {
 
   /* ---------- owner screens ---------- */
   async fleet() {
-    const [vs, ms] = await Promise.all([api('/vehicles'), api('/maintenance')]); S.vehicles = vs;
+    const [vs, ms, ds] = await Promise.all([api('/vehicles'), api('/maintenance'), api('/drivers')]); S.vehicles = vs;
+    const dcard = d => `<article class="card stack"><div class="row"><div><h3>${esc(d.name)}</h3><p class="muted">${esc(d.phone || 'No phone')} · License: ${esc(d.licenseNo)}</p></div><span class="chip s-${d.status}">${label(d.status)}</span></div>
+      ${d.reviewedByRole ? `<p class="muted">Checked by ${d.reviewedByRole === 'admin' ? 'admin' : 'owner'}</p>` : ''}
+      <div class="chips"><button class="btn btn2 sm" data-act="viewDriver" data-id="${d.id}" data-name="${esc(d.name)}">View license</button></div></article>`;
     const card = v => `<article class="card stack"><div class="row"><div><h3>${esc(v.name)}</h3><p class="muted">${esc(v.type)} · ${esc(v.plate)} · ${v.seats} seats</p></div><span class="chip s-${v.status}">${label(v.status)}</span></div>
-      ${kv('Mileage', v.mileage.toLocaleString() + ' km')}${kv('Rate', peso(v.ratePerDay) + '/day + ' + peso(v.ratePerKm) + '/km')}${kv('Safe zone', v.geofenceKm + ' km from route')}
+      ${kv('Mileage', v.mileage.toLocaleString() + ' km')}${kv('Rate', peso(v.ratePerDay) + '/day + ' + peso(v.ratePerKm) + '/km')}${kv('Safe zone', v.geofenceKm + ' km from route')}${kv('OR/CR check', label(v.docsStatus || 'none'))}
       <p><span class="chip ${v.serviceDue ? 's-pending' : ''}">${v.serviceDue ? 'Service due now' : v.kmToService + ' km until service'}</span></p>
-      <div class="chips"><button class="btn btn2 sm" data-act="editVehicle" data-id="${v.id}">Edit</button><button class="btn btn2 sm" data-act="service" data-id="${v.id}">Log service</button>
+      <div class="chips"><button class="btn btn2 sm" data-act="editVehicle" data-id="${v.id}">Edit</button><button class="btn btn2 sm" data-act="service" data-id="${v.id}">Log service</button><button class="btn btn2 sm" data-act="uploadDocs" data-id="${v.id}">Upload OR/CR</button>
       ${v.status === 'rented' ? '' : `<button class="btn ${v.status === 'maintenance' ? '' : 'danger'} sm" data-act="vstatus" data-id="${v.id}" data-to="${v.status === 'maintenance' ? 'available' : 'maintenance'}">${v.status === 'maintenance' ? 'Mark available' : 'Mark under maintenance'}</button>`}</div></article>`;
     const stats = ['available', 'rented', 'maintenance'].map(s => `<div class="card stat"><span class="muted">${label(s === 'maintenance' ? 'under maintenance' : s)}</span><b>${vs.filter(v => v.status === s).length}</b></div>`).join('');
     return { html: `<div class="row"><h1>Fleet</h1><button class="btn" data-act="addVehicle">Add vehicle</button></div><div class="stats">${stats}</div>
       <div class="grid">${vs.map(card).join('') || '<div class="card"><p class="muted">No vehicles yet. Add your first vehicle.</p></div>'}</div>
+      <div class="card stack"><div class="row"><h3>Drivers</h3><button class="btn sm" data-act="addDriver">Add driver</button></div>
+      <p class="muted">A with-driver booking needs a verified driver for your vehicle. You or the admin can verify the driver license.</p>
+      <div class="grid">${ds.map(dcard).join('') || '<p class="muted">No drivers yet. Add a driver to offer with-driver bookings.</p>'}</div></div>
       <div class="card stack"><h3>Maintenance log</h3>${ms.length ? `<div class="scroll"><table><tr><th>Date</th><th>Vehicle</th><th>Service</th><th>Cost</th></tr>${ms.map(m => `<tr><td>${new Date(m.at).toLocaleDateString('en-PH')}</td><td>${esc(m.vehicleName)}</td><td>${esc(m.note)} (${m.km.toLocaleString()} km)</td><td>${peso(m.cost)}</td></tr>`).join('')}</table></div>` : '<p class="muted">No service recorded yet.</p>'}</div>` };
   },
 
@@ -246,8 +270,13 @@ const SCREENS = {
 
   /* ---------- admin screens ---------- */
   async verify() {
-    const us = (await api('/admin/users')).filter(u => u.licenseStatus === 'pending');
-    return { html: `<h1>ID verification</h1>${us.length ? us.map(u => `<article class="card row"><div><h3>${esc(u.name)}</h3><p class="muted">${esc(u.email)}</p></div><button class="btn sm" data-act="viewLicense" data-id="${u.id}" data-name="${esc(u.name)}">Review ID</button></article>`).join('') : '<div class="card"><p class="muted">No IDs are waiting for review.</p></div>'}` };
+    const [us, vs, ds] = await Promise.all([api('/admin/users'), api('/vehicles'), api('/admin/drivers')]);
+    const pendingUsers = us.filter(u => u.licenseStatus === 'pending');
+    const pendingDocs = vs.filter(v => v.docsStatus === 'pending');
+    const pendingDrivers = ds.filter(d => d.status === 'pending');
+    return { html: `<h1>ID verification</h1><h2>Renter ID and selfie</h2>${pendingUsers.length ? pendingUsers.map(u => `<article class="card row"><div><h3>${esc(u.name)}</h3><p class="muted">${esc(u.email)}</p></div><button class="btn sm" data-act="viewLicense" data-id="${u.id}" data-name="${esc(u.name)}">Review ID</button></article>`).join('') : '<div class="card"><p class="muted">No IDs are waiting for review.</p></div>'}
+      <h2>Vehicle OR and CR</h2>${pendingDocs.length ? pendingDocs.map(v => `<article class="card row"><div><h3>${esc(v.name)}</h3><p class="muted">${esc(v.plate)} · Owner: ${esc(v.ownerName || '')}</p></div><button class="btn sm" data-act="viewVehicleDocs" data-id="${v.id}" data-name="${esc(v.name)}" data-plate="${esc(v.plate)}">Review OR/CR</button></article>`).join('') : '<div class="card"><p class="muted">No OR/CR is waiting for review.</p></div>'}
+      <h2>Driver licenses</h2>${pendingDrivers.length ? pendingDrivers.map(d => `<article class="card row"><div><h3>${esc(d.name)}</h3><p class="muted">${esc(d.licenseNo)} · Owner: ${esc(d.ownerName || '')}</p></div><button class="btn sm" data-act="viewAdminDriver" data-id="${d.id}" data-name="${esc(d.name)}">Review license</button></article>`).join('') : '<div class="card"><p class="muted">No driver licenses are waiting for review.</p></div>'}` };
   },
   async users() {
     const us = await api('/admin/users');
@@ -255,8 +284,12 @@ const SCREENS = {
   },
   async summary() {
     const r = await api('/admin/report'), n = o => Object.values(o).reduce((a, b) => a + b, 0);
-    const stats = [['Users', n(r.users)], ['Vehicles', r.vehicles], ['Bookings', n(r.bookings)], ['Platform revenue', peso(r.revenue)], ['IDs to review', r.pendingLicenses], ['Alerts raised', r.alerts]];
+    const stats = [['Users', n(r.users)], ['Vehicles', r.vehicles], ['Bookings', n(r.bookings)], ['Platform revenue', peso(r.revenue)], ['IDs to review', r.pendingLicenses], ['OR/CR to review', r.pendingVehicleDocs], ['Drivers to review', r.pendingDrivers], ['Alerts raised', r.alerts]];
     return { html: `<h1>System summary</h1><div class="stats">${stats.map(s => `<div class="card stat"><span class="muted">${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>` };
+  },
+  async audit() {
+    const rows = await api('/admin/audit');
+    return { html: `<h1>Audit log</h1><p class="muted">A record of who did what and when. Newest first.</p><div class="card scroll"><table><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr>${rows.map(r => `<tr><td>${new Date(r.at).toLocaleString('en-PH')}</td><td>${esc(r.userName)}</td><td>${esc(r.action)}</td><td>${esc(r.details || r.entityId || '')}</td></tr>`).join('')}</table></div>` };
   }
 };
 
@@ -274,7 +307,7 @@ function bcard(b, role) {
   }
   if (b.status === 'completed' && !b.myReview) acts.push(`<button class="btn btn2 sm" data-act="reviewForm" data-id="${b.id}">Leave a review</button>`);
   return `<article class="card stack"><div class="row"><div><h3>${esc(b.vehicleName)}</h3><p class="muted">${esc(b.pickup.label)} → ${esc(b.dropoff.label)} · ${b.distanceKm} km</p></div>${b.status === 'active' ? '' : `<span class="chip s-${b.status}">${label(b.status)}</span>`}</div>
-  <p class="muted">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${esc(b.service)}${role === 'owner' ? ` · Renter: ${esc(b.renterName)}${b.renterRating ? ' ★' + b.renterRating : ''}` : ''}</p>
+  <p class="muted">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${esc(b.service)} · ${b.driveOption === 'with-driver' ? `With driver${b.driverName ? ': ' + esc(b.driverName) : ''}` : 'Self-drive'}${role === 'owner' ? ` · Renter: ${esc(b.renterName)}${b.renterRating ? ' ★' + b.renterRating : ''}` : ''}</p>
   <div class="row"><b>${peso(b.total)}</b><span class="chip s-${b.payment.status === 'paid' ? 'paid' : 'pending'}">${esc(label(b.payment.method))}: ${esc(b.payment.status)}</span></div>
   ${b.inspection ? `<p class="muted">Returned at ${b.inspection.mileage.toLocaleString()} km · Fuel: ${esc(b.inspection.fuel)} · Damage: ${b.inspection.damage} · Deposit refunded: ${peso(b.refund)}</p>` : ''}
   ${acts.length ? `<div class="chips">${acts.join('')}</div>` : ''}</article>`;
@@ -368,6 +401,30 @@ const A = {
     dialog('Leave a review', `<div><label for="rating">Rating</label><select id="rating" name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${n} star${n > 1 ? 's' : ''}</option>`).join('')}</select></div>
       <div><label for="text">Comment</label><textarea id="text" name="text"></textarea></div>`, d => api('/reviews', 'POST', { ...d, bookingId: id }), 'Send review');
   },
+  addDriver: () => dialog('Add driver', `${field('name', 'Driver full name')}${field('phone', 'Mobile number', 'type="tel"')}${field('licenseNo', 'License number')}
+    <div><label for="licenseFile">Driver license photo</label><input id="licenseFile" name="licenseFile" type="file" accept="image/*" required></div>
+    <p class="muted">The license photo is stored encrypted. You or the admin can verify it.</p>`,
+    async d => {
+      if (!d.licenseFile || !d.licenseFile.size) throw new Error('Choose a photo of the driver license');
+      await api('/drivers', 'POST', { name: d.name, phone: d.phone, licenseNo: d.licenseNo, image: await resize(d.licenseFile) });
+      toast('Driver added. Review and verify the license');
+    }, 'Add driver'),
+  viewDriver: async el => {
+    const img = await api('/drivers/' + el.dataset.id + '/license'), d = $('#dlg'), did = el.dataset.id;
+    d.innerHTML = `<div class="stack"><h2>${esc(el.dataset.name)}</h2><img alt="Driver license photo" src="data:${img.mime};base64,${img.data}">
+      <div class="row"><button class="btn danger" data-act="decideDriver" data-id="${did}" data-d="rejected">Reject</button><button class="btn" data-act="decideDriver" data-id="${did}" data-d="verified">Verify driver</button></div>
+      <button class="link" data-act="closeDlg">Close</button></div>`;
+    d.showModal();
+  },
+  decideDriver: async el => { await api(`/drivers/${el.dataset.id}/verify`, 'POST', { decision: el.dataset.d }); $('#dlg').close(); toast('Driver ' + el.dataset.d); show(); },
+  viewAdminDriver: async el => {
+    const img = await api('/drivers/' + el.dataset.id + '/license'), d = $('#dlg'), did = el.dataset.id;
+    d.innerHTML = `<div class="stack"><h2>${esc(el.dataset.name)}</h2><img alt="Driver license photo" src="data:${img.mime};base64,${img.data}">
+      <div class="row"><button class="btn danger" data-act="decideAdminDriver" data-id="${did}" data-d="rejected">Reject</button><button class="btn" data-act="decideAdminDriver" data-id="${did}" data-d="verified">Verify driver</button></div>
+      <button class="link" data-act="closeDlg">Close</button></div>`;
+    d.showModal();
+  },
+  decideAdminDriver: async el => { await api('/admin/drivers/' + el.dataset.id, 'POST', { decision: el.dataset.d }); $('#dlg').close(); toast('Driver ' + el.dataset.d); show(); },
   addVehicle: () => dialog('Add vehicle', vehicleForm({}, true), d => api('/vehicles', 'POST', d)),
   editVehicle: el => { const v = byId(S.vehicles, el.dataset.id); dialog('Edit vehicle', vehicleForm(v), d => api('/vehicles/' + v.id, 'PUT', d)); },
   service: el => {
@@ -377,14 +434,36 @@ const A = {
   },
   vstatus: async el => { await api('/vehicles/' + el.dataset.id, 'PUT', { status: el.dataset.to }); show(); },
   readAlert: async el => { await api(`/alerts/${el.dataset.id}/read`, 'POST'); liveTick(); },
+  uploadDocs: el => {
+    const v = byId(S.vehicles, el.dataset.id);
+    dialog('Upload OR and CR', `<input type="hidden" name="vehicleId" value="${v.id}">
+      <p class="muted">${esc(v.name)} · ${esc(v.plate)}. Photos are stored encrypted and seen only by admins.</p>
+      <div><label for="orFile">Official Receipt (OR) photo</label><input id="orFile" name="orFile" type="file" accept="image/*" required></div>
+      <div><label for="crFile">Certificate of Registration (CR) photo</label><input id="crFile" name="crFile" type="file" accept="image/*" required></div>`,
+      async d => {
+        if (!d.orFile || !d.crFile || !d.orFile.size || !d.crFile.size) throw new Error('Choose photos of the OR and CR');
+        await api(`/vehicles/${d.vehicleId}/docs`, 'POST', { orImage: await resize(d.orFile), crImage: await resize(d.crFile) });
+        toast('OR/CR uploaded. An admin will review it');
+      }, 'Upload documents');
+  },
   viewLicense: async el => {
-    const { image } = await api('/admin/license/' + el.dataset.id), d = $('#dlg'), id = el.dataset.id;
-    d.innerHTML = `<div class="stack"><h2>${esc(el.dataset.name)}</h2><img alt="ID photo" src="${image}">
-      <div class="row"><button class="btn danger" data-act="decide" data-id="${id}" data-d="rejected">Reject</button><button class="btn" data-act="decide" data-id="${id}" data-d="verified">Verify</button></div>
+    const { id, selfie } = await api('/admin/license/' + el.dataset.id), d = $('#dlg'), uid = el.dataset.id;
+    d.innerHTML = `<div class="stack"><h2>${esc(el.dataset.name)}</h2>
+      <div class="two"><div><label>ID photo</label><img alt="ID photo" src="data:${id.mime};base64,${id.data}"></div><div><label>Selfie with ID</label><img alt="Selfie with ID" src="data:${selfie.mime};base64,${selfie.data}"></div></div>
+      <div class="row"><button class="btn danger" data-act="decide" data-id="${uid}" data-d="rejected">Reject</button><button class="btn" data-act="decide" data-id="${uid}" data-d="verified">Verify</button></div>
       <button class="link" data-act="closeDlg">Close</button></div>`;
     d.showModal();
   },
-  decide: async el => { await api('/admin/license/' + el.dataset.id, 'POST', { decision: el.dataset.d }); $('#dlg').close(); toast('ID ' + el.dataset.d); show(); }
+  decide: async el => { await api('/admin/license/' + el.dataset.id, 'POST', { decision: el.dataset.d }); $('#dlg').close(); toast('ID ' + el.dataset.d); show(); },
+  viewVehicleDocs: async el => {
+    const { or, cr } = await api('/admin/vehicle-docs/' + el.dataset.id), d = $('#dlg'), vid = el.dataset.id;
+    d.innerHTML = `<div class="stack"><h2>${esc(el.dataset.name)}</h2><p class="muted">${esc(el.dataset.plate)}</p>
+      <div class="two"><div><label>OR photo</label><img alt="OR photo" src="data:${or.mime};base64,${or.data}"></div><div><label>CR photo</label><img alt="CR photo" src="data:${cr.mime};base64,${cr.data}"></div></div>
+      <div class="row"><button class="btn danger" data-act="decideDocs" data-id="${vid}" data-d="rejected">Reject</button><button class="btn" data-act="decideDocs" data-id="${vid}" data-d="verified">Verify</button></div>
+      <button class="link" data-act="closeDlg">Close</button></div>`;
+    d.showModal();
+  },
+  decideDocs: async el => { await api('/admin/vehicle-docs/' + el.dataset.id, 'POST', { decision: el.dataset.d }); $('#dlg').close(); toast('OR/CR ' + el.dataset.d); show(); }
 };
 
 /* ---------- form submits and live inputs ---------- */
@@ -395,13 +474,15 @@ const F = {
   },
   book: async f => {
     const d = Object.fromEntries(new FormData(f));
-    await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end,
+    await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, driveOption: d.driveOption, driverId: d.driverId || null, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end,
       signedName: d.signedName, agree: !!d.agree, method: d.method });
     toast('Booking sent to the owner'); S.view = null; S.tab = 'bookings'; show();
   },
   license: async f => {
-    const file = f.file.files[0]; if (!file) return toast('Choose a photo of your ID');
-    await api('/license', 'POST', { image: await resize(file) }); toast('ID uploaded. An admin will review it'); show();
+    const file = f.file.files[0], selfie = f.selfie.files[0];
+    if (!file || !selfie) return toast('Choose your ID photo and a selfie holding it');
+    await api('/license', 'POST', { image: await resize(file), selfie: await resize(selfie) });
+    toast('ID and selfie uploaded. An admin will review them'); show();
   },
   expense: async f => { await api('/expenses', 'POST', Object.fromEntries(new FormData(f))); toast('Expense added'); show(); }
 };

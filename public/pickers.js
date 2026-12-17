@@ -1,6 +1,6 @@
-/* Custom pickers: replaces the phone's built-in dropdown and date popups with RydeHaul-styled ones.
-   The original <select> / <input type="date"> stay in the page (hidden), so forms, values and the
-   price quote keep working exactly as before. */
+/* Custom pickers: replaces the phone's built-in dropdown, date popup, and file button with RydeHaul-styled ones.
+   The original <select> / <input type="date"> / <input type="file"> stay in the page (hidden), so forms,
+   values and the price quote keep working exactly as before. */
 (() => {
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad = n => String(n).padStart(2, '0');
@@ -120,10 +120,31 @@
     inp.after(btn); inp._pkSync = sync; sync();
   }
 
+  /* ---------- file picker ---------- */
+  function enhanceFile(inp) {
+    inp.dataset.pk = '1'; inp.classList.add('pk-native'); inp.tabIndex = -1;
+    inp.required = false;                        // the form script checks the file itself
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'filepick';
+    btn.innerHTML = '<span class="fp-btn">Choose photo</span><span class="fp-name">No photo chosen</span>';
+    const name = btn.querySelector('.fp-name');
+    const sync = () => {
+      const f = inp.files && inp.files[0];
+      name.textContent = f ? f.name : 'No photo chosen';
+      btn.classList.toggle('has', !!f);
+    };
+    btn.addEventListener('click', () => inp.click());
+    const lab = inp.id && document.querySelector(`label[for="${inp.id}"]`);
+    if (lab) lab.addEventListener('click', e => { e.preventDefault(); inp.click(); });
+    inp.addEventListener('change', sync);
+    inp.after(btn); inp._pkSync = sync; sync();
+  }
+
   /* ---------- watch the page for new forms ---------- */
   const scan = () => {
     document.querySelectorAll('select:not([data-pk])').forEach(enhanceSelect);
     document.querySelectorAll('input[type=date]:not([data-pk])').forEach(enhanceDate);
+    document.querySelectorAll('input[type=file]:not([data-pk])').forEach(enhanceFile);
   };
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   scan();
