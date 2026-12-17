@@ -11,17 +11,30 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const SECRET = process.env.SECRET || 'rydehaul-dev-secret-change-me';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA, 'db.json');
 const UPLOADS = path.join(DATA, 'uploads');
 const PUB = path.join(__dirname, 'public');
 
-// Business rules (easy to explain during the defense)
+// The secret signs login tokens and encrypts uploaded documents.
+// On the school PC it is created once in data/.secret. In real deployment set it in the hosting panel.
+function loadSecret() {
+  if (process.env.SECRET) return process.env.SECRET;
+  const file = path.join(DATA, '.secret');
+  try { return fs.readFileSync(file, 'utf8').trim(); } catch { /* first run */ }
+  fs.mkdirSync(DATA, { recursive: true });
+  const s = crypto.randomBytes(48).toString('hex');
+  fs.writeFileSync(file, s, { mode: 0o600 });
+  return s;
+}
+const SECRET = loadSecret();
+
+// Business rules
 const DEPOSIT_RATE = 0.2;   // security deposit = 20% of rental + distance fee
 const ROAD_FACTOR = 1.3;    // straight-line km x 1.3 = estimated road km
 const AVG_KMH = 50;         // used for the arrival estimate
 const GEOFENCE_COOLDOWN_MS = 2 * 60 * 1000;
+const CONTRACT_VERSION = '1.0'; // rental contract text version that the renter signs
 
 /* ---------- small helpers ---------- */
 const now = () => new Date().toISOString();
@@ -40,7 +53,14 @@ function save() {
   fs.renameSync(tmp, DB_FILE);
 }
 function load() {
-  if (fs.existsSync(DB_FILE)) { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); return; }
+  if (fs.existsSync(DB_FILE)) {
+    db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    // small migration so an old data folder still works after this update
+    db.audit = db.audit || [];
+    db.drivers = db.drivers || [];
+    db.vehicles.forEach(v => { if (!v.docsStatus) v.docsStatus = 'verified'; });
+    return;
+  }
   db = seed(); save();
 }
 
@@ -53,6 +73,10 @@ function checkPw(pw, stored) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 const sign = d => crypto.createHmac('sha256', SECRET).update(d).digest('base64url');
+const safeEqual = (a, b) => { // compare two strings without leaking how much they match
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
 const makeToken = u => {
   const p = Buffer.from(JSON.stringify({ id: u.id, exp: Date.now() + 7 * 864e5 })).toString('base64url');
   return p + '.' + sign(p);
@@ -60,7 +84,7 @@ const makeToken = u => {
 function userFromToken(t) {
   if (!t) return null;
   const [p, s] = t.split('.');
-  if (!p || !s || sign(p) !== s) return null;
+  if (!p || !s || !safeEqual(sign(p), s)) return null;
   try {
     const d = JSON.parse(Buffer.from(p, 'base64url').toString());
     return d.exp > Date.now() ? db.users.find(u => u.id === d.id) || null : null;
@@ -127,6 +151,65 @@ const bookingsFor = u => db.bookings.filter(b => {
 const addAlert = (b, v, type, msg) =>
   db.alerts.unshift({ id: uid('al'), bookingId: b?.id, vehicleId: v.id, ownerId: v.ownerId, type, msg, at: now(), read: false });
 
+/* ---------- audit trail (who did what, when) ---------- */
+function audit(user, action, entityType, entityId, details = '') {
+  db.audit.unshift({ id: uid('au'), userId: user?.id || null, action, entityType: entityType || null,
+    entityId: entityId || null, details: str(details).slice(0, 200), at: now() });
+  if (db.audit.length > 1000) db.audit.length = 1000; // keep the newest 1000 only
+}
+
+/* ---------- simple rate limiter (stops password guessing) ---------- */
+const tries = new Map();
+function rateLimit(req, key, max, windowMs) {
+  const k = key + '|' + (req?.socket?.remoteAddress || '?');
+  const t = Date.now();
+  const list = (tries.get(k) || []).filter(x => t - x < windowMs);
+  if (list.length >= max) bad(429, 'Too many tries. Please wait a few minutes and try again');
+  list.push(t); tries.set(k, list);
+  if (tries.size > 2000) tries.clear();
+}
+
+/* ---------- encrypted document storage (IDs, selfies, OR/CR) ---------- */
+// Files are locked with AES-256-GCM. Only the server can open them,
+// and only an admin can ask the server to show them.
+const FILE_KEY = crypto.scryptSync(SECRET, 'rydehaul-file-key', 32);
+function encryptText(plain) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', FILE_KEY, iv);
+  const enc = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), enc]);
+}
+function decryptText(buf) {
+  const iv = buf.subarray(0, 12), tag = buf.subarray(12, 28), enc = buf.subarray(28);
+  const d = crypto.createDecipheriv('aes-256-gcm', FILE_KEY, iv); d.setAuthTag(tag);
+  return Buffer.concat([d.update(enc), d.final()]).toString('utf8');
+}
+function saveDoc(name, doc) {
+  fs.mkdirSync(UPLOADS, { recursive: true });
+  fs.writeFileSync(path.join(UPLOADS, path.basename(name) + '.enc'), encryptText(JSON.stringify(doc)));
+}
+function loadDoc(name) {
+  const f = path.join(UPLOADS, path.basename(name) + '.enc');
+  if (!fs.existsSync(f)) bad(404, 'No document uploaded');
+  try { return JSON.parse(decryptText(fs.readFileSync(f))); } catch { bad(500, 'The document cannot be read'); }
+}
+function readImage(value) { // checks the photo really is a JPG, PNG, or WEBP
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(value || ''));
+  if (!m) bad(400, 'Upload a JPG, PNG, or WEBP photo');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 2e6) bad(413, 'Photo is too large. Use a smaller image');
+  const isJpg = buf[0] === 0xFF && buf[1] === 0xD8;
+  const isPng = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
+  const isWebp = buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP';
+  if (!((m[1] === 'jpeg' && isJpg) || (m[1] === 'png' && isPng) || (m[1] === 'webp' && isWebp))) bad(400, 'The file is not a valid image');
+  return { mime: 'image/' + m[1], data: m[2] };
+}
+function contractHash(b) { // fingerprint of the signed contract, to show it was not edited later
+  return crypto.createHash('sha256').update(JSON.stringify({ termsVersion: b.contract.termsVersion, renterId: b.renterId,
+    vehicleId: b.vehicleId, driveOption: b.driveOption || 'self-drive', driverId: b.driverId || null, driverName: b.driverName || null,
+    start: b.start, end: b.end, pickup: b.pickup, dropoff: b.dropoff, total: b.total,
+    signedName: b.contract.signedName, signedAt: b.contract.signedAt })).digest('hex');
+}
+
 /* ---------- routing ---------- */
 const routes = [];
 const ANY = ['renter', 'owner', 'admin'];
@@ -134,34 +217,84 @@ const add = (m, p, roles, fn) =>
   routes.push({ m, roles, fn, re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
 
 /* ----- auth ----- */
-add('POST', '/api/register', null, ({ body }) => {
+add('POST', '/api/register', null, ({ req, body }) => {
+  rateLimit(req, 'register', 10, 10 * 60 * 1000);
   const name = str(body.name), email = str(body.email).toLowerCase(), pw = String(body.password || ''), role = body.role;
-  if (name.length < 2) bad(400, 'Enter your full name');
+  if (name.length < 2 || name.length > 80) bad(400, 'Enter your full name');
   if (!/^\S+@\S+\.\S+$/.test(email)) bad(400, 'Enter a valid email');
-  if (pw.length < 6) bad(400, 'Password needs at least 6 characters');
+  if (pw.length < 8) bad(400, 'Password needs at least 8 characters');
   if (!['renter', 'owner'].includes(role)) bad(400, 'Choose Renter or Car Owner');
+  if (!body.agree) bad(400, 'Please accept the privacy notice to create an account');
   if (db.users.some(u => u.email === email)) bad(409, 'That email is already registered');
-  const u = { id: uid('u'), name, email, phone: str(body.phone), role, pass: hash(pw),
-              licenseStatus: role === 'renter' ? 'none' : 'n/a', createdAt: now() };
-  db.users.push(u); save();
+  const u = { id: uid('u'), name, email, phone: str(body.phone).slice(0, 20), role, pass: hash(pw),
+              licenseStatus: role === 'renter' ? 'none' : 'n/a',
+              privacyConsent: { version: '1.0', at: now() }, createdAt: now() };
+  db.users.push(u);
+  audit(u, 'user.register', 'user', u.id, role);
+  save();
   return { token: makeToken(u), user: pubUser(u) };
 });
-add('POST', '/api/login', null, ({ body }) => {
-  const u = db.users.find(x => x.email === str(body.email).toLowerCase());
-  if (!u || !checkPw(String(body.password || ''), u.pass)) bad(401, 'Wrong email or password');
+add('POST', '/api/login', null, ({ req, body }) => {
+  const email = str(body.email).toLowerCase();
+  rateLimit(req, 'login', 50, 10 * 60 * 1000);        // all logins from one address
+  rateLimit(req, 'login:' + email, 10, 10 * 60 * 1000); // tries for one email
+  const u = db.users.find(x => x.email === email);
+  if (!u || !checkPw(String(body.password || ''), u.pass)) {
+    audit(null, 'login.failed', 'user', null, email); save();
+    bad(401, 'Wrong email or password');
+  }
+  audit(u, 'login.success', 'user', u.id); save();
   return { token: makeToken(u), user: pubUser(u) };
 });
 add('GET', '/api/me', ANY, ({ user }) => pubUser(user));
 
-/* ----- driver's license verification ----- */
+/* ----- driver's license and selfie verification ----- */
 add('POST', '/api/license', ['renter'], ({ user, body }) => {
-  const img = String(body.image || '');
-  if (!/^data:image\/(jpeg|png|webp);base64,/.test(img)) bad(400, 'Upload a JPG or PNG photo of your ID');
-  if (img.length > 3e6) bad(413, 'Photo is too large. Use a smaller image');
-  fs.mkdirSync(UPLOADS, { recursive: true });
-  fs.writeFileSync(path.join(UPLOADS, user.id + '.txt'), img);
-  user.licenseStatus = 'pending'; save();
+  const idDoc = readImage(body.image), selfie = readImage(body.selfie);
+  saveDoc(user.id + '_id', idDoc);
+  saveDoc(user.id + '_selfie', selfie);
+  user.licenseStatus = 'pending'; user.licenseAt = now();
+  audit(user, 'license.upload', 'user', user.id);
+  save();
   return pubUser(user);
+});
+
+/* ----- driver profiles (used only for with-driver bookings) ----- */
+const driverOut = d => ({ ...d, ownerName: db.users.find(u => u.id === d.ownerId)?.name });
+add('GET', '/api/drivers', ['owner'], ({ user }) => db.drivers.filter(d => d.ownerId === user.id).map(driverOut));
+add('POST', '/api/drivers', ['owner'], ({ user, body }) => {
+  const name = str(body.name), licenseNo = str(body.licenseNo).toUpperCase();
+  if (name.length < 2 || name.length > 80) bad(400, 'Enter the driver full name');
+  if (licenseNo.length < 4) bad(400, 'Enter the driver license number');
+  const doc = readImage(body.image);
+  const d = { id: uid('d'), ownerId: user.id, name, phone: str(body.phone).slice(0, 20), licenseNo,
+    status: 'pending', createdAt: now() };
+  saveDoc(d.id + '_license', doc);
+  db.drivers.push(d);
+  audit(user, 'driver.create', 'driver', d.id, name);
+  save(); return driverOut(d);
+});
+add('GET', '/api/drivers/:id/license', ['owner', 'admin'], ({ user, params }) => {
+  const d = db.drivers.find(x => x.id === params.id && (user.role === 'admin' || x.ownerId === user.id));
+  if (!d) bad(404, 'Driver not found');
+  audit(user, 'driver.license.view', 'driver', d.id, d.name); save();
+  return loadDoc(d.id + '_license');
+});
+function decideDriver(user, d, decision) {
+  if (!['verified', 'rejected'].includes(decision)) bad(400, 'Choose verify or reject');
+  d.status = decision; d.reviewedBy = user.id; d.reviewedByRole = user.role; d.reviewedAt = now();
+  audit(user, 'driver.' + decision, 'driver', d.id, d.name);
+  save(); return driverOut(d);
+}
+add('POST', '/api/drivers/:id/verify', ['owner'], ({ user, params, body }) => {
+  const d = db.drivers.find(x => x.id === params.id && x.ownerId === user.id);
+  if (!d) bad(404, 'Driver not found');
+  return decideDriver(user, d, body.decision);
+});
+add('GET', '/api/vehicles/:id/drivers', ['renter', 'owner', 'admin'], ({ params }) => {
+  const v = db.vehicles.find(x => x.id === params.id);
+  if (!v) bad(404, 'Vehicle not found');
+  return db.drivers.filter(d => d.ownerId === v.ownerId && d.status === 'verified').map(d => ({ id: d.id, name: d.name }));
 });
 
 /* ----- vehicles (fleet management) ----- */
@@ -180,8 +313,10 @@ function vehicleFields(b, v = {}) {
 }
 add('POST', '/api/vehicles', ['owner'], ({ user, body }) => {
   const f = vehicleFields(body), mileage = isFinite(+body.mileage) ? +body.mileage : 0;
-  const v = { id: uid('v'), ownerId: user.id, ...f, status: 'available', mileage, lastServiceKm: mileage, last: null };
-  db.vehicles.push(v); save(); return vehicleOut(v);
+  const v = { id: uid('v'), ownerId: user.id, ...f, status: 'available', docsStatus: 'none', mileage, lastServiceKm: mileage, last: null, createdAt: now() };
+  db.vehicles.push(v);
+  audit(user, 'vehicle.create', 'vehicle', v.id, f.plate);
+  save(); return vehicleOut(v);
 });
 add('PUT', '/api/vehicles/:id', ['owner'], ({ user, params, body }) => {
   const v = db.vehicles.find(x => x.id === params.id && x.ownerId === user.id);
@@ -192,6 +327,16 @@ add('PUT', '/api/vehicles/:id', ['owner'], ({ user, params, body }) => {
     if (v.status === 'rented') bad(409, 'This vehicle is on a trip. Complete the return first');
     v.status = body.status;
   }
+  save(); return vehicleOut(v);
+});
+add('POST', '/api/vehicles/:id/docs', ['owner'], ({ user, params, body }) => {
+  const v = db.vehicles.find(x => x.id === params.id && x.ownerId === user.id);
+  if (!v) bad(404, 'Vehicle not found');
+  const orDoc = readImage(body.orImage), crDoc = readImage(body.crImage);
+  saveDoc(v.id + '_OR', orDoc);
+  saveDoc(v.id + '_CR', crDoc);
+  v.docsStatus = 'pending'; v.docsAt = now();
+  audit(user, 'vehicle.docs.upload', 'vehicle', v.id, v.plate);
   save(); return vehicleOut(v);
 });
 
@@ -229,6 +374,7 @@ add('POST', '/api/bookings', ['renter'], ({ user, body }) => {
   const v = db.vehicles.find(x => x.id === body.vehicleId);
   if (!v) bad(404, 'Vehicle not found');
   if (v.status === 'maintenance') bad(409, 'This vehicle is under maintenance');
+  if (v.docsStatus !== 'verified') bad(409, 'This vehicle is not yet verified. The owner must upload the OR and CR first');
   const pickup = place(body.pickup), dropoff = place(body.dropoff), start = str(body.start), end = str(body.end);
   const q = quote(v, pickup, dropoff, start, end);
   if (start < todayStr()) bad(400, 'Pick-up date cannot be in the past');
@@ -238,11 +384,21 @@ add('POST', '/api/bookings', ['renter'], ({ user, body }) => {
   if (!body.agree || signedName.length < 3) bad(400, 'Accept the rental contract and type your full name to sign');
   const method = body.method;
   if (!['gcash', 'maya', 'card', 'cash'].includes(method)) bad(400, 'Choose a payment method');
-  const b = { id: uid('b'), renterId: user.id, vehicleId: v.id, service: str(body.service) || 'Travel', start, end, pickup, dropoff,
-    ...q, status: 'pending', contract: { signedName, signedAt: now() },
+  const signedAt = now();
+  const driveOption = body.driveOption === 'with-driver' ? 'with-driver' : 'self-drive';
+  let driver = null;
+  if (driveOption === 'with-driver') {
+    driver = db.drivers.find(d => d.id === body.driverId && d.ownerId === v.ownerId);
+    if (!driver) bad(400, 'Choose a verified driver for this with-driver booking');
+    if (driver.status !== 'verified') bad(409, 'This driver is not yet verified');
+  }
+  const b = { id: uid('b'), renterId: user.id, vehicleId: v.id, service: str(body.service) || 'Travel', driveOption, driverId: driver?.id || null, driverName: driver?.name || null, start, end, pickup, dropoff,
+    ...q, status: 'pending', contract: { termsVersion: CONTRACT_VERSION, signedName, signedAt },
     // Payments are SIMULATED in this prototype (no real gateway connected)
     payment: { method, status: method === 'cash' ? 'pay on pickup' : 'paid', ref: 'SIM-' + crypto.randomBytes(3).toString('hex').toUpperCase() },
     createdAt: now() };
+  b.contract.hash = contractHash(b);
+  audit(user, 'booking.create', 'booking', b.id, v.plate);
   db.bookings.unshift(b); save(); return bookingOut(b, user);
 });
 add('GET', '/api/bookings', ANY, ({ user }) => bookingsFor(user).map(b => bookingOut(b, user)));
@@ -255,8 +411,16 @@ add('POST', '/api/bookings/:id/action', ['renter', 'owner'], ({ user, params, bo
   if (user.role === 'renter' && a === 'cancel') { need('pending', 'approved'); b.status = 'cancelled'; }
   else if (user.role === 'owner' && a === 'approve') { need('pending'); b.status = 'approved'; }
   else if (user.role === 'owner' && a === 'reject') { need('pending'); b.status = 'rejected'; }
-  else if (user.role === 'owner' && a === 'start') { need('approved'); b.status = 'active'; b.startedAt = now(); v.status = 'rented'; }
+  else if (user.role === 'owner' && a === 'start') {
+    need('approved');
+    if (b.driveOption === 'with-driver') {
+      const d = db.drivers.find(x => x.id === b.driverId);
+      if (!d || d.status !== 'verified') bad(409, 'The assigned driver is not verified');
+    }
+    b.status = 'active'; b.startedAt = now(); v.status = 'rented';
+  }
   else bad(403, 'That action is not allowed');
+  audit(user, 'booking.' + a, 'booking', b.id, b.status);
   save(); return bookingOut(b, user);
 });
 add('POST', '/api/bookings/:id/return', ['owner'], ({ user, params, body }) => {
@@ -271,6 +435,7 @@ add('POST', '/api/bookings/:id/return', ['owner'], ({ user, params, body }) => {
   b.refund = b.deposit - charge; b.status = 'completed'; b.completedAt = now();
   v.status = 'available'; v.mileage = mileage;
   if (mileage - v.lastServiceKm >= v.serviceEveryKm) addAlert(b, v, 'service', `${v.name} (${v.plate}) is due for maintenance.`);
+  audit(user, 'booking.return', 'booking', b.id, 'refund ' + b.refund);
   save(); return bookingOut(b, user);
 });
 
@@ -342,37 +507,75 @@ add('GET', '/api/report', ['owner'], ({ user }) => {
 
 /* ----- admin ----- */
 add('GET', '/api/admin/users', ['admin'], () => db.users.map(pubUser));
-add('GET', '/api/admin/license/:id', ['admin'], ({ params }) => {
-  const f = path.join(UPLOADS, path.basename(params.id) + '.txt');
-  if (!fs.existsSync(f)) bad(404, 'No ID uploaded');
-  return { image: fs.readFileSync(f, 'utf8') };
+add('GET', '/api/admin/license/:id', ['admin'], ({ user, params }) => {
+  const u = db.users.find(x => x.id === params.id && x.role === 'renter');
+  if (!u) bad(404, 'User not found');
+  audit(user, 'license.view', 'user', u.id, u.name); save();
+  return { id: loadDoc(u.id + '_id'), selfie: loadDoc(u.id + '_selfie') };
 });
-add('POST', '/api/admin/license/:id', ['admin'], ({ params, body }) => {
+add('POST', '/api/admin/license/:id', ['admin'], ({ user, params, body }) => {
   const u = db.users.find(x => x.id === params.id && x.role === 'renter');
   if (!u) bad(404, 'User not found');
   if (!['verified', 'rejected'].includes(body.decision)) bad(400, 'Choose verify or reject');
-  u.licenseStatus = body.decision; save(); return pubUser(u);
+  u.licenseStatus = body.decision; u.reviewedBy = user.id; u.reviewedAt = now();
+  audit(user, 'license.' + body.decision, 'user', u.id, u.name);
+  save(); return pubUser(u);
 });
+add('GET', '/api/admin/vehicle-docs/:id', ['admin'], ({ user, params }) => {
+  const v = db.vehicles.find(x => x.id === params.id);
+  if (!v) bad(404, 'Vehicle not found');
+  audit(user, 'vehicle.docs.view', 'vehicle', v.id, v.plate); save();
+  return { or: loadDoc(v.id + '_OR'), cr: loadDoc(v.id + '_CR') };
+});
+add('POST', '/api/admin/vehicle-docs/:id', ['admin'], ({ user, params, body }) => {
+  const v = db.vehicles.find(x => x.id === params.id);
+  if (!v) bad(404, 'Vehicle not found');
+  if (!['verified', 'rejected'].includes(body.decision)) bad(400, 'Choose verify or reject');
+  v.docsStatus = body.decision; v.docsReviewedBy = user.id; v.docsReviewedAt = now();
+  audit(user, 'vehicle.docs.' + body.decision, 'vehicle', v.id, v.plate);
+  save(); return vehicleOut(v);
+});
+add('GET', '/api/admin/drivers', ['admin'], () => db.drivers.map(driverOut));
+add('POST', '/api/admin/drivers/:id', ['admin'], ({ user, params, body }) => {
+  const d = db.drivers.find(x => x.id === params.id);
+  if (!d) bad(404, 'Driver not found');
+  return decideDriver(user, d, body.decision);
+});
+add('GET', '/api/admin/audit', ['admin'], () =>
+  db.audit.slice(0, 100).map(a => ({ ...a, userName: db.users.find(u => u.id === a.userId)?.name || 'Guest' })));
 add('GET', '/api/admin/report', ['admin'], () => {
   const by = (arr, k) => arr.reduce((m, x) => (m[x[k]] = (m[x[k]] || 0) + 1, m), {});
   const done = db.bookings.filter(b => b.status === 'completed');
   return { users: by(db.users, 'role'), vehicles: db.vehicles.length, bookings: by(db.bookings, 'status'),
            revenue: done.reduce((s, b) => s + earned(b), 0), pendingLicenses: db.users.filter(u => u.licenseStatus === 'pending').length,
+           pendingVehicleDocs: db.vehicles.filter(v => v.docsStatus === 'pending').length,
+           pendingDrivers: db.drivers.filter(d => d.status === 'pending').length,
            alerts: db.alerts.length };
 });
 
 /* ---------- HTTP server ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
                '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+// Security headers sent with every answer. They make the browser block common attacks.
+const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://unpkg.com; " +
+    "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
+    "img-src 'self' data: blob: https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; " +
+    "connect-src 'self' https://tile.openstreetmap.org https://*.tile.openstreetmap.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+};
 function send(res, code, body, type) {
-  res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+  res.writeHead(code, { 'Content-Type': type, ...SEC_HEADERS, 'Cache-Control': 'no-store' });
   res.end(body);
 }
 const json = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 4e6) { reject(Object.assign(new Error('Upload is too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > 8e6) { reject(Object.assign(new Error('Upload is too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch { reject(Object.assign(new Error('Invalid request'), { status: 400 })); } });
     req.on('error', reject);
   });
@@ -394,7 +597,7 @@ const server = http.createServer(async (req, res) => {
     const user = userFromToken((req.headers.authorization || '').replace('Bearer ', ''));
     if (r.roles && (!user || !r.roles.includes(user.role))) bad(user ? 403 : 401, user ? 'Your role cannot do this' : 'Please log in');
     const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
-    json(res, 200, await r.fn({ user, body, params, query: Object.fromEntries(url.searchParams) }) ?? { ok: true });
+    json(res, 200, await r.fn({ req, user, body, params, query: Object.fromEntries(url.searchParams) }) ?? { ok: true });
   } catch (e) {
     if (!e.status) console.error(e);
     json(res, e.status || 500, { error: e.status ? e.message : 'Server error. Please try again' });
@@ -403,22 +606,26 @@ const server = http.createServer(async (req, res) => {
 
 /* ---------- demo data (first run only) ---------- */
 function seed() {
-  const d = { users: [], vehicles: [], bookings: [], locations: [], alerts: [], maintenance: [], expenses: [], reviews: [] };
-  const mk = (name, email, pw, role, extra = {}) => { const u = { id: uid('u'), name, email, phone: '09170000000', role, pass: hash(pw), licenseStatus: role === 'renter' ? 'verified' : 'n/a', createdAt: now(), ...extra }; d.users.push(u); return u; };
+  const d = { users: [], vehicles: [], bookings: [], locations: [], alerts: [], maintenance: [], expenses: [], reviews: [], drivers: [], audit: [] };
+  const mk = (name, email, pw, role, extra = {}) => { const u = { id: uid('u'), name, email, phone: '09170000000', role, pass: hash(pw), licenseStatus: role === 'renter' ? 'verified' : 'n/a',
+    privacyConsent: { version: '1.0', at: now() }, createdAt: now(), ...extra }; d.users.push(u); return u; };
   mk('Admin RydeHaul', 'admin@rydehaul.ph', 'admin123', 'admin');
   const owner = mk('Juan Dela Cruz (Owner)', 'owner@rydehaul.ph', 'owner123', 'owner');
   const renter = mk('Maria Santos (Renter)', 'renter@rydehaul.ph', 'renter123', 'renter');
   const veh = (name, type, plate, seats, ratePerDay, ratePerKm, mileage, lastServiceKm) =>
-    ({ id: uid('v'), ownerId: owner.id, name, type, plate, seats, ratePerDay, ratePerKm, status: 'available', mileage, lastServiceKm, serviceEveryKm: 5000, geofenceKm: 15, last: null });
+    ({ id: uid('v'), ownerId: owner.id, name, type, plate, seats, ratePerDay, ratePerKm, status: 'available', docsStatus: 'verified', mileage, lastServiceKm, serviceEveryKm: 5000, geofenceKm: 15, last: null, createdAt: now() });
   d.vehicles.push(veh('Toyota Hiace Van', 'Van', 'NBC 1234', 12, 3500, 18, 41200, 38000), veh('Isuzu Elf Truck', 'Truck', 'ABX 5521', 3, 4800, 25, 66800, 62500),
                   veh('Toyota Vios', 'Car', 'DAN 9087', 5, 1800, 10, 24500, 20000), veh('Mitsubishi L300 FB', 'Utility', 'CAV 3310', 3, 3200, 20, 30200, 25000));
   const v = d.vehicles[0], pickup = { label: 'Manila', lat: 14.5995, lng: 120.9842 }, dropoff = { label: 'Baguio', lat: 16.4023, lng: 120.596 };
   db = d; // quote() reads nothing from db, safe
   const q = quote(v, pickup, dropoff, '2026-09-01', '2026-09-03');
-  d.bookings.push({ id: uid('b'), renterId: renter.id, vehicleId: v.id, service: 'Travel', start: '2026-09-01', end: '2026-09-03', pickup, dropoff, ...q,
-    status: 'completed', contract: { signedName: renter.name, signedAt: '2026-08-30T08:00:00.000Z' }, payment: { method: 'gcash', status: 'paid', ref: 'SIM-DEMO01' },
+  const sb = { id: uid('b'), renterId: renter.id, vehicleId: v.id, service: 'Travel', driveOption: 'self-drive', start: '2026-09-01', end: '2026-09-03', pickup, dropoff, ...q,
+    status: 'completed', contract: { termsVersion: CONTRACT_VERSION, signedName: renter.name, signedAt: '2026-08-30T08:00:00.000Z' }, payment: { method: 'gcash', status: 'paid', ref: 'SIM-DEMO01' },
     inspection: { mileage: 41200, fuel: 'Full', damage: 'none', damageCharge: 0, notes: 'Clean return', at: '2026-09-03T10:00:00.000Z' }, refund: q.deposit,
-    createdAt: '2026-08-30T08:00:00.000Z', completedAt: '2026-09-03T10:00:00.000Z' });
+    createdAt: '2026-08-30T08:00:00.000Z', completedAt: '2026-09-03T10:00:00.000Z' };
+  sb.contract.hash = contractHash(sb);
+  d.bookings.push(sb);
+  d.audit.push({ id: uid('au'), userId: null, action: 'seed', entityType: 'system', entityId: null, details: 'Demo data loaded', at: now() });
   return d;
 }
 
