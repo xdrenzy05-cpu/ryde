@@ -61,6 +61,10 @@ input,select,textarea{width:100%;min-height:50px;border:2px solid var(--line);bo
 input:focus,select:focus,textarea:focus{border-color:var(--ink)}
 textarea{padding:12px 14px;min-height:80px}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;accent-color:var(--ink);flex:none}
+.pw{position:relative}
+.pw input{padding-right:78px}
+.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--cream-2);color:var(--ink);font:800 14px Barlow,sans-serif;cursor:pointer}
+.pw button:hover{background:var(--orange-soft)}
 .opt{display:flex;align-items:center;gap:10px;font-weight:700;margin:0;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
 .opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .two{display:grid;gap:12px;grid-template-columns:1fr 1fr}

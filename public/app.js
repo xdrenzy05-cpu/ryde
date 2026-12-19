@@ -88,7 +88,8 @@ function authScreen() {
       ${reg ? field('name', 'Full name', 'autocomplete="name"') + field('phone', 'Mobile number', 'type="tel" autocomplete="tel"') +
         `<div class="opts" role="radiogroup" aria-label="I am a"><label class="opt"><input type="radio" name="role" value="renter" checked> Renter</label><label class="opt"><input type="radio" name="role" value="owner"> Car owner</label></div>` : ''}
       ${field('email', 'Email', 'type="email" autocomplete="email"')}
-      ${field('password', reg ? 'Password (at least 10 characters, with letters and numbers)' : 'Password', `type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+      <div><label for="password">${reg ? 'Password (at least 10 characters, with letters and numbers)' : 'Password'}</label>
+        <div class="pw"><input id="password" name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"><button type="button" data-act="togglePw" aria-label="Show password">Show</button></div></div>
       ${reg ? `<label class="opt"><input type="checkbox" name="agree"> I agree to the privacy notice: my ID, selfie, and trip data are stored securely and used only for rental verification and safety.</label>` : ''}
       <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
     </form>
@@ -405,6 +406,13 @@ const vehicleForm = (v = {}, adding = false) =>
 const byId = (list, id) => list.find(x => x.id === id);
 const A = {
   auth: el => { S.auth = el.dataset.mode; authScreen(); },
+  togglePw: el => {
+    const i = el.parentElement.querySelector('input'), show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    el.textContent = show ? 'Hide' : 'Show';
+    el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    i.focus();
+  },
   cancel2fa: () => { S.twoFA = null; S.auth = 'login'; authScreen(); },
   finish2fa: () => finishLogin({ token: S.twoFA.token, user: S.twoFA.user, deviceToken: S.twoFA.deviceToken }),
   removeDevice: async el => {
