@@ -89,6 +89,8 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;accen
 .auth .steps{padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .key{display:inline-block;font:800 19px/1.4 Barlow,sans-serif;letter-spacing:2px;background:var(--cream-2);padding:10px 14px;border-radius:12px;user-select:all;max-width:100%}
 .key .kg{white-space:nowrap}
+.key.long{display:block;font-size:17px;letter-spacing:1px;line-height:1.5;word-break:break-all;user-select:all}
+a.btn{text-decoration:none;box-sizing:border-box}
 .codes{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
 .codes code{font:800 17px Barlow,sans-serif;letter-spacing:1px;background:var(--cream-2);padding:8px;border-radius:10px}
 

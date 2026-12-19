@@ -145,8 +145,10 @@ const recoveryHash = (code, u) => crypto.createHmac('sha256', SECRET)
 const newRecoveryCodes = () => Array.from({ length: 8 }, () =>
   crypto.randomBytes(4).toString('hex').toUpperCase().match(/.{4}/g).join('-'));
 function setupResponse(u) { // first step for an account that has no authenticator yet
-  const secret = b32encode(crypto.randomBytes(20));
-  return { twoFactor: 'setup', setupToken: makeShort({ uid: u.id, purpose: '2fa-setup', secret }, 10), secret, otpauth: totpUri(secret, u.email) };
+  // Keep the same key if the user logs in again before finishing setup, so the entry in the app stays correct.
+  const secret = u.pending2FA?.secret || b32encode(crypto.randomBytes(20));
+  u.pending2FA = { secret, at: now() }; save();
+  return { twoFactor: 'setup', setupToken: makeShort({ uid: u.id, purpose: '2fa-setup', secret }, 30), secret, otpauth: totpUri(secret, u.email) };
 }
 // Trusted browser: after a correct 2FA code, this browser can skip the code for 30 days.
 const TRUST_DAYS = 30;
@@ -205,7 +207,7 @@ const place = p => {
 
 /* ---------- serializers ---------- */
 const pubUser = u => {
-  const { pass, twoFA, trustedDevices, ...rest } = u;
+  const { pass, twoFA, pending2FA, trustedDevices, ...rest } = u;
   return { ...rest, twoFactorEnabled: !!(twoFA && twoFA.enabled) };
 };
 const avgRating = id => {
@@ -346,6 +348,7 @@ add('POST', '/api/login/2fa/setup', null, ({ req, body }) => {
     bad(401, 'Wrong code. Check the code in your authenticator app');
   }
   const codes = newRecoveryCodes();
+  delete u.pending2FA;
   u.twoFA = { enabled: true, secret: t.secret, recovery: codes.map(c => recoveryHash(c, u)), enabledAt: now() };
   const deviceToken = trustDevice(u, req);
   audit(u, '2fa.enabled', 'user', u.id); audit(u, 'login.success', 'user', u.id); save();

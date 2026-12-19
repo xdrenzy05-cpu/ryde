@@ -56,12 +56,12 @@ function authScreen() {
   $('#toast').classList.remove('show'); $('#toast').textContent = '';
   let body;
   if (t?.mode === 'setup') {
-    const shown = t.secret.match(/.{1,4}/g).map(g => `<span class="kg">${esc(g)}</span>`).join(' ');
     body = `<form data-form="setup2fa" class="stack" novalidate>
       <h2>Set up two-factor authentication</h2>
       <p class="muted">RydeHaul needs two steps at login. Step one is your password. Step two is a 6-digit code from an authenticator app (for example Google Authenticator or Microsoft Authenticator). After you enter the code, this browser is trusted for 30 days and only needs your password.</p>
-      <ol class="muted steps"><li>Open your authenticator app and choose <b>Add account</b>.</li><li>Choose <b>Enter a setup key</b>.</li><li>Type the key below, choose <b>Time based</b>, then press Add.</li><li>Type the 6-digit code from the app here.</li></ol>
-      <div><span class="lbl">Setup key</span><code class="key">${shown}</code></div>
+      <ol class="muted steps"><li>Open your authenticator app and choose <b>Add account</b>.</li><li>Choose <b>Enter a setup key</b>.</li><li>Type or paste the key below <b>without spaces</b>, choose <b>Time based</b>, then press Add. On a phone, you can tap <b>Open in authenticator app</b> instead.</li><li>Type the 6-digit code from the app here.</li></ol>
+      <div><span class="lbl">Setup key (no spaces)</span><code class="key long">${esc(t.secret)}</code></div>
+      <div class="row"><button type="button" class="btn btn2 sm" data-act="copyKey">Copy key</button><a class="btn sm" href="${esc(t.otpauth)}">Open in authenticator app</a></div>
       ${field('code', '6-digit code from the app', 'inputmode="numeric" autocomplete="one-time-code" maxlength="7" autofocus')}
       <button class="btn block">Verify and turn on 2FA</button>
       <button type="button" class="link" data-act="cancel2fa">Cancel and go back</button>
@@ -414,6 +414,10 @@ const A = {
     i.focus();
   },
   cancel2fa: () => { S.twoFA = null; S.auth = 'login'; authScreen(); },
+  copyKey: async () => {
+    try { await navigator.clipboard.writeText(S.twoFA.secret); toast('Key copied. Paste it in your authenticator app'); }
+    catch { toast('Copy did not work. Select the key and copy it'); }
+  },
   finish2fa: () => finishLogin({ token: S.twoFA.token, user: S.twoFA.user, deviceToken: S.twoFA.deviceToken }),
   removeDevice: async el => {
     await api('/devices/' + el.dataset.id + '/remove', 'POST');
@@ -540,7 +544,7 @@ const F = {
     const d = Object.fromEntries(new FormData(f));
     if (S.auth !== 'register') d.deviceToken = deviceTokenFor(d.email);
     const r = await api(S.auth === 'register' ? '/register' : '/login', 'POST', d);
-    if (r.twoFactor === 'setup') { S.twoFA = { mode: 'setup', setupToken: r.setupToken, secret: r.secret }; return authScreen(); }
+    if (r.twoFactor === 'setup') { S.twoFA = { mode: 'setup', setupToken: r.setupToken, secret: r.secret, otpauth: r.otpauth }; return authScreen(); }
     if (r.twoFactor === 'required') { forgetDevice(d.email); S.twoFA = { mode: 'verify', challengeToken: r.challengeToken, email: String(d.email || '') }; return authScreen(); }
     finishLogin(r);
   },
