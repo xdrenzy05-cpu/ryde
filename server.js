@@ -532,7 +532,9 @@ add('POST', '/api/bookings', ['renter'], ({ user, body }) => {
     if (!driver) bad(400, 'Choose a verified driver for this with-driver booking');
     if (driver.status !== 'verified') bad(409, 'This driver is not yet verified');
   }
-  const b = { id: uid('b'), renterId: user.id, vehicleId: v.id, service: str(body.service) || 'Travel', driveOption, driverId: driver?.id || null, driverName: driver?.name || null, start, end, pickup, dropoff,
+  const service = str(body.service) || 'Travel';
+  if (v.type === 'Truck' && !['Moving', 'Hauling'].includes(service)) bad(400, 'A truck can only be booked for Moving or Hauling');
+  const b = { id: uid('b'), renterId: user.id, vehicleId: v.id, service, driveOption, driverId: driver?.id || null, driverName: driver?.name || null, start, end, pickup, dropoff,
     ...q, status: 'pending', contract: { termsVersion: CONTRACT_VERSION, signedName, signedAt },
     // Payments are SIMULATED in this prototype (no real gateway connected)
     payment: { method, status: method === 'cash' ? 'pay on pickup' : 'paid', ref: 'SIM-' + crypto.randomBytes(3).toString('hex').toUpperCase() },

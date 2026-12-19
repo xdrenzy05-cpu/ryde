@@ -218,6 +218,7 @@ const SCREENS = {
 
   async book() {
     const v = S.view.vehicle, opts = Object.keys(PLACES).map(p => `<option>${p}</option>`).join('');
+    const services = v.type === 'Truck' ? ['Moving', 'Hauling'] : ['Moving', 'Hauling', 'Travel']; // trucks are only for moving and hauling
     const drivers = await api(`/vehicles/${v.id}/drivers`);
     const driverField = `<div id="driverWrap"><label for="driverId">Driver (for with-driver)</label>${drivers.length
       ? `<select id="driverId" name="driverId">${drivers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`
@@ -225,7 +226,7 @@ const SCREENS = {
     return { html: `<button class="link back" data-act="back">‹ Back</button><h1>Book ${esc(v.name)}</h1>
       <p class="muted">${esc(v.plate)} · ${v.seats} seats · ${peso(v.ratePerDay)}/day + ${peso(v.ratePerKm)}/km</p>
       <form data-form="book" data-oninput="quote" class="stack">
-        <div><label for="service">Service</label><select id="service" name="service"><option>Moving</option><option>Hauling</option><option>Travel</option></select></div>
+        <div><label for="service">Service</label><select id="service" name="service">${services.map(s => `<option>${s}</option>`).join('')}</select></div>
         <div><label for="driveOption">Rental option</label><select id="driveOption" name="driveOption"><option value="self-drive">Self-drive</option><option value="with-driver">With driver</option></select></div>
         ${driverField}
         <div class="two"><div><label for="pickup">Pick-up</label><select id="pickup" name="pickup">${opts}</select></div><div><label for="dropoff">Drop-off</label><select id="dropoff" name="dropoff">${opts}</select></div></div>
