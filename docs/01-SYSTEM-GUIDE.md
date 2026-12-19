@@ -195,12 +195,16 @@ This is the extra requirement for **With driver** bookings. **Self-drive** booki
 ### Flow 5 — Browse and price quote
 1. Renter opens **Browse** → `GET /api/vehicles` → `vehicleOut()` adds owner name, owner rating,
    `kmToService`, and `serviceDue`. Vehicles show a Book button only if not in maintenance and OR/CR is verified.
-2. Renter picks a vehicle → Book screen. He chooses:
-   - Service: Moving / Hauling / Travel
-   - Rental option: **Self-drive** or **With driver**
-   - Pick-up and drop-off from 8 Luzon places (`PLACES` in app.js)
-   - Start date and return date
-3. Every change in the form calls `quote()` → `POST /api/quote`.
+2. Renter picks a vehicle → Book screen. It is a guided flow with four steps and a progress bar
+   (`.stepper`): **1 Trip** → **2 Dates** → **3 Contract** → **4 Confirm**.
+   - Step 1 Trip: Service (Moving / Hauling / Travel; a Truck only has Moving or Hauling),
+     Rental option (**Self-drive** or **With driver**), pick-up and drop-off from 8 Luzon places (`PLACES` in app.js).
+   - Step 2 Dates: start date and return date.
+   - Step 3 Contract: typed name, agree checkbox, payment method.
+   - Step 4 Confirm: summary of the booking and the total.
+   `A.bookNext` and `A.bookPrev` move between steps. `bookCheck(n)` runs `bookProblem(n)` for the current step
+   and shows a simple message in `#bookErr` (red box) if an input is missing or wrong.
+3. Every change in the form calls `quote()` → `POST /api/quote`. The result is kept in `S.view.quote`.
 4. Server `quote(v, pickup, dropoff, start, end)` computes:
    - `days = (end - start in days) + 1`
    - `distanceKm = round(haversine(pickup, dropoff) * 1.3, 1)`  (1.3 estimates road km)
@@ -209,12 +213,13 @@ This is the extra requirement for **With driver** bookings. **Self-drive** booki
    - `deposit = round((rental + distanceFee) * 0.20)`  (refundable)
    - `total = rental + distanceFee + deposit`
    - `etaHours = distanceKm / 50`
-5. The screen shows the breakdown.
+5. The screen shows the breakdown in Step 2.
 
 ### Flow 6 — Booking, contract, and payment
-1. Renter types full name to sign, ticks "I agree to the rental contract", picks a payment method
-   (GCash, Maya, Card, Cash on pick-up), and confirms.
-2. `F.book` sends `POST /api/bookings`.
+1. In Step 3, renter types full name to sign, ticks "I agree to the rental contract", and picks a payment method
+   (GCash, Maya, Card, Cash on pick-up). In Step 4, he presses **Confirm booking**.
+2. `F.book` checks the steps again, then shows a **"Confirm booking?"** dialog (`confirmDlg()`) with the summary.
+   Only after **Confirm and sign** does it send `POST /api/bookings`.
 3. Server checks in this order:
    - renter ID is verified (else 403)
    - vehicle exists (404), not in maintenance (409), OR/CR verified (409)
@@ -387,6 +392,13 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
 - `clearTimers()` stops polling intervals and removes the Leaflet map when leaving a screen.
 - `esc()` escapes text before inserting into HTML, to block script injection (XSS).
 - `resize()` shrinks photos in the browser before upload.
+- `S.a11y` holds the display settings: `big` (Bigger text) and `dark` (Dark mode). `applyA11y()` adds
+  `a11y-big` and/or `a11y-dark` to `<html>`, and `saveA11y()` saves them in `localStorage['rh_a11y']`.
+  Dark mode only changes CSS colors: text becomes white, background dark gray, black buttons and tiles become
+  orange, and the logo is inverted with `filter`. Photos and the map are not changed.
+- `confirmDlg(title, html, onYes, yesText)` opens `#dlg` as a yes/no dialog. It is used before signing a
+  booking, cancelling a booking, and rejecting a request.
+- Guided booking helpers: `BOOK_STEPS`, `bookStepView()`, `bookProblem(n)`, `bookCheck(n)`, `bookSummary()`.
 - `pickers.js` watches the page with a MutationObserver and upgrades new `<select>`, date, and file inputs.
   The real inputs stay in the form so normal form data still works. A file input becomes a "Choose photo"
   button with the file name beside it. The form script checks that a file is chosen.

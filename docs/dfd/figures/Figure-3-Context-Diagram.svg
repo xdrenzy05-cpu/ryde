@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1780" height="780" viewBox="0 0 1780 780">
+<rect x="0" y="0" width="1780" height="780" fill="#ffffff"/>
+<circle cx="800" cy="430" r="110" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="800.0" y="426.0" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#111111" text-anchor="middle">0</text>
+<text x="800.0" y="454.0" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="bold" fill="#111111" text-anchor="middle">RydeHaul System</text>
+<rect x="20" y="406" width="170" height="48" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="105.0" y="432.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Renter</text>
+<rect x="1530" y="156" width="170" height="48" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="1615.0" y="182.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
+<rect x="1530" y="610" width="170" height="48" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="1615.0" y="636.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Admin</text>
+<rect x="690" y="18" width="220" height="48" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="800.0" y="44.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Authenticator App</text>
+<polyline points="190.0,412.0 207.2,410.5 224.4,409.1 241.7,407.8 259.0,406.6 276.4,405.5 293.9,404.5 311.4,403.7 328.9,402.9 346.5,402.3 364.2,401.8 381.9,401.3 399.7,401.0 417.5,400.8 435.4,400.7 453.4,400.7 471.4,400.9 489.4,401.1 507.5,401.4 525.7,401.9 543.9,402.5 562.2,403.1 580.5,403.9 598.9,404.8 617.4,405.8 635.8,406.9 654.4,408.1 673.0,409.5 691.7,410.9" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="691.7,410.9 679.5,415.5 680.3,404.5" fill="#444444"/>
+<text x="200.0" y="232.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">account details, privacy consent,</text>
+<text x="200.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">login: password + 6-digit code</text>
+<text x="200.0" y="278.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">or recovery code</text>
+<text x="200.0" y="301.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">ID photo + selfie</text>
+<text x="200.0" y="324.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">booking request, driver choice</text>
+<text x="200.0" y="347.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">typed contract name, payment method</text>
+<text x="200.0" y="370.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">GPS location, review</text>
+<polyline points="691.7,449.1 672.3,454.0 653.1,458.5 633.9,462.6 614.9,466.4 596.0,469.7 577.2,472.7 558.4,475.4 539.8,477.6 521.3,479.5 502.9,481.0 484.6,482.1 466.5,482.9 448.4,483.3 430.4,483.3 412.6,482.9 394.8,482.2 377.1,481.0 359.6,479.5 342.2,477.7 324.8,475.4 307.6,472.8 290.5,469.8 273.5,466.5 256.6,462.7 239.8,458.6 223.1,454.1 206.5,449.2 190.0,444.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="190.0,444.0 202.9,442.3 199.6,452.8" fill="#444444"/>
+<text x="200.0" y="500.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">setup key + 8 recovery codes</text>
+<text x="200.0" y="523.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">quote and price breakdown</text>
+<text x="200.0" y="546.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">booking status, payment record</text>
+<text x="200.0" y="569.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">trip map and ETA</text>
+<text x="200.0" y="592.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">ID verification status</text>
+<polyline points="870.7,345.7 885.5,334.1 900.0,322.9 914.3,312.1 928.3,301.8 942.0,291.8 955.4,282.3 968.5,273.2 981.4,264.6 994.0,256.3 1006.3,248.5 1018.3,241.1 1030.0,234.1 1041.5,227.6 1052.7,221.4 1063.6,215.7 1074.2,210.4 1084.6,205.6 1094.6,201.1 1104.4,197.1 1113.9,193.5 1123.2,190.4 1132.1,187.6 1140.8,185.3 1149.2,183.4 1157.3,181.9 1165.2,180.8 1172.7,180.2 1180.0,180.0 1530,180" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1530.0,180.0 1518.2,185.5 1518.2,174.5" fill="#444444"/>
+<text x="1165.0" y="56.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">setup key + 8 recovery codes</text>
+<text x="1165.0" y="80.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">booking requests</text>
+<text x="1165.0" y="104.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">live map and off-route alerts</text>
+<text x="1165.0" y="128.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">driver list, OR/CR status</text>
+<text x="1165.0" y="152.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">revenue reports and service reminders</text>
+<polyline points="1530,204 1530,318 1180,318 1180.0,318.0 1170.7,318.1 1161.3,318.4 1152.0,318.9 1142.5,319.5 1133.0,320.4 1123.5,321.4 1114.0,322.6 1104.4,324.1 1094.7,325.7 1085.0,327.5 1075.3,329.5 1065.5,331.7 1055.7,334.0 1045.8,336.6 1035.9,339.3 1026.0,342.3 1016.0,345.4 1006.0,348.7 995.9,352.2 985.8,355.9 975.6,359.8 965.4,363.9 955.2,368.2 944.9,372.6 934.6,377.3 924.2,382.1 913.8,387.2 903.4,392.4" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="903.4,392.4 911.5,382.2 916.4,392.0" fill="#444444"/>
+<text x="1165.0" y="352.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">login: password + 6-digit code</text>
+<text x="1165.0" y="374.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">or recovery code</text>
+<text x="1165.0" y="396.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">vehicle details, OR + CR photos</text>
+<text x="1165.0" y="418.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">driver details + license photo</text>
+<text x="1165.0" y="440.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">approve / reject / start booking</text>
+<text x="1165.0" y="462.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">return inspection, maintenance, expenses</text>
+<polyline points="895.3,485.0 908.4,493.8 921.2,502.2 933.9,510.4 946.3,518.2 958.5,525.7 970.5,532.8 982.3,539.7 993.9,546.2 1005.3,552.4 1016.4,558.3 1027.3,563.9 1038.0,569.2 1048.5,574.1 1058.8,578.8 1068.9,583.1 1078.7,587.0 1088.4,590.7 1097.8,594.1 1107.0,597.1 1115.9,599.8 1124.7,602.2 1133.3,604.3 1141.6,606.0 1149.7,607.4 1157.6,608.6 1165.3,609.4 1172.7,609.8 1180.0,610.0 1530,610" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1530.0,610.0 1518.2,615.5 1518.2,604.5" fill="#444444"/>
+<text x="1165.0" y="500.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">setup key + 8 recovery codes</text>
+<text x="1165.0" y="524.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">pending documents to review</text>
+<text x="1165.0" y="548.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">system summary, audit log</text>
+<polyline points="1530,634 1180,634 1180.0,634.0 1170.7,633.8 1161.2,633.4 1151.6,632.6 1141.9,631.6 1132.0,630.2 1122.0,628.5 1111.9,626.5 1101.7,624.2 1091.3,621.6 1080.9,618.7 1070.2,615.5 1059.5,612.0 1048.7,608.2 1037.7,604.1 1026.6,599.6 1015.3,594.9 1004.0,589.9 992.5,584.5 980.9,578.9 969.1,572.9 957.3,566.6 945.3,560.1 933.2,553.2 920.9,546.0 908.6,538.5 896.1,530.8 883.5,522.7 870.7,514.3" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="870.7,514.3 883.6,516.2 877.5,525.3" fill="#444444"/>
+<text x="1165.0" y="668.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">login: password + 6-digit code</text>
+<text x="1165.0" y="692.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">or recovery code</text>
+<text x="1165.0" y="716.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">verify or reject ID, OR/CR, driver license</text>
+<polyline points="770,324.2 770,68" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="770.0,68.0 775.5,79.8 764.5,79.8" fill="#444444"/>
+<text x="754.0" y="176.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="end">setup key /</text>
+<text x="754.0" y="199.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="end">(otpauth link)</text>
+<polyline points="850,68 850,332.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="850.0,332.0 844.5,320.2 855.5,320.2" fill="#444444"/>
+<text x="866.0" y="176.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">6-digit code</text>
+<text x="866.0" y="199.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="normal" fill="#111111" text-anchor="start">(typed by the user)</text>
+<text x="20.0" y="758.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#333333" text-anchor="start">Legend:  rectangle = external entity    |    circle = process    |    arrow = data flow.  No data stores are shown in a Context Diagram.</text>
+</svg>

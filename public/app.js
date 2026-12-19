@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const app = $('#app');
 const S = { token: localStorage.getItem('rh_token'), user: null, tab: null, view: null, auth: 'login', twoFA: null,
             q: '', type: 'All', timers: [], map: null, layer: null, fitted: false, watch: null, sim: null,
-            vehicles: [], bookings: [], trackT: null };
+            vehicles: [], bookings: [], trackT: null, bookStep: 1 };
 
 // Preset places (Luzon, reachable by road). Real GPS coordinates.
 const PLACES = { 'Manila': [14.5995, 120.9842], 'Quezon City': [14.676, 121.0437], 'Tagaytay': [14.1153, 120.9621],
@@ -49,6 +49,26 @@ function dialog(title, html, fn, submit = 'Save') {
 }
 const field = (id, text, attrs = '', val = '') => `<div><label for="${id}">${text}</label><input id="${id}" name="${id}" value="${esc(val)}" ${attrs}></div>`;
 const kv = (a, b, cls = '') => `<div class="kv ${cls}"><span>${a}</span><span>${b}</span></div>`;
+
+/* ---------- display settings: bigger text and dark mode (saved in this browser) ---------- */
+S.a11y = (() => { try { return Object.assign({ big: false, dark: false }, JSON.parse(localStorage.getItem('rh_a11y') || '{}')); } catch { return { big: false, dark: false }; } })();
+function applyA11y() {
+  document.documentElement.classList.toggle('a11y-big', !!S.a11y.big);
+  document.documentElement.classList.toggle('a11y-dark', !!S.a11y.dark);
+}
+function saveA11y() { localStorage.setItem('rh_a11y', JSON.stringify(S.a11y)); applyA11y(); }
+function redraw() { if (S.user) show(); else authScreen(); }
+const a11yBar = () => `<div class="a11y" role="group" aria-label="Display settings">
+  <button type="button" class="a11y-btn" data-act="a11yBig" aria-pressed="${!!S.a11y.big}">Bigger text: ${S.a11y.big ? 'On' : 'Off'}</button>
+  <button type="button" class="a11y-btn" data-act="a11yDark" aria-pressed="${!!S.a11y.dark}">Dark mode: ${S.a11y.dark ? 'On' : 'Off'}</button></div>`;
+
+/* Confirm dialog: used before actions that are hard to undo, like cancelling a booking or signing the contract. */
+function confirmDlg(title, html, onYes, yesText = 'Confirm') {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="stack"><h2>${title}</h2>${html}<div class="row"><button type="button" class="btn btn2" data-act="closeDlg">Go back</button><button type="button" class="btn" id="dlgYes">${yesText}</button></div></div>`;
+  d.querySelector('#dlgYes').onclick = async () => { try { await onYes(); d.close(); } catch (err) { toast(err.message); } };
+  d.showModal();
+}
 
 /* ---------- auth (password + two-factor code) ---------- */
 function authScreen() {
@@ -96,7 +116,7 @@ function authScreen() {
     <p class="muted">Demo accounts: renter@rydehaul.ph / RydeRenter2026, owner@rydehaul.ph / RydeOwner2026, admin@rydehaul.ph / RydeAdmin2026. All use 2FA: the first login shows a setup key, and after a correct code the browser is trusted for 30 days.</p>`;
   }
   app.innerHTML = `<div class="auth"><img class="auth-logo" src="logo.png" alt="RydeHaul: car rental, tracking, long term services">
-  <p class="muted tagline">Rent a ride for hauling, moving, and long trips.</p>${body}</div>`;
+  <p class="muted tagline">Rent a ride for hauling, moving, and long trips.</p>${a11yBar()}${body}</div>`;
 }
 function finishLogin(r) {
   S.token = r.token; S.user = r.user; localStorage.setItem('rh_token', r.token);
@@ -117,6 +137,7 @@ const TABS = {
 function shell(content) {
   return `<header class="top"><img class="brand-mark" src="logo-mark.png" alt="RydeHaul">
   <div class="who"><span>${esc(S.user.name)}</span><button class="link" data-act="logout">Log out</button></div></header>
+  ${a11yBar()}
   <nav class="tabs" aria-label="Main">${TABS[S.user.role].map(t => `<button class="${S.tab === t[0] && !S.view ? 'on' : ''}" data-act="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</nav>
   <main id="main">${content}</main>`;
 }
@@ -223,26 +244,44 @@ const SCREENS = {
     const driverField = `<div id="driverWrap"><label for="driverId">Driver (for with-driver)</label>${drivers.length
       ? `<select id="driverId" name="driverId">${drivers.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`
       : '<p class="muted">This owner has no verified driver yet. Choose self-drive, or ask the owner to add and verify a driver.</p><input type="hidden" id="driverId" name="driverId" value="">'}</div>`;
+    const n = S.bookStep;
     return { html: `<button class="link back" data-act="back">‹ Back</button><h1>Book ${esc(v.name)}</h1>
       <p class="muted">${esc(v.plate)} · ${v.seats} seats · ${peso(v.ratePerDay)}/day + ${peso(v.ratePerKm)}/km</p>
-      <form data-form="book" data-oninput="quote" class="stack">
-        <div><label for="service">Service</label><select id="service" name="service">${services.map(s => `<option>${s}</option>`).join('')}</select></div>
-        <div><label for="driveOption">Rental option</label><select id="driveOption" name="driveOption"><option value="self-drive">Self-drive</option><option value="with-driver">With driver</option></select></div>
-        ${driverField}
-        <div class="two"><div><label for="pickup">Pick-up</label><select id="pickup" name="pickup">${opts}</select></div><div><label for="dropoff">Drop-off</label><select id="dropoff" name="dropoff">${opts}</select></div></div>
-        <div class="two"><div><label for="start">Start date</label><input id="start" name="start" type="date" min="${today()}" value="${today()}"></div><div><label for="end">Return date</label><input id="end" name="end" type="date" min="${today()}" value="${today()}"></div></div>
-        <div class="card" id="quote"></div>
-        <div class="contract"><b>Rental contract</b><br>I will use the vehicle only for the stated trip, return it on time and in the same condition, allow live GPS tracking while the rental is active, and pay for any damage up to the security deposit.</div>
-        ${field('signedName', 'Type your full name to sign', 'autocomplete="name"')}
-        <label class="opt"><input type="checkbox" name="agree"> I agree to the rental contract</label>
-        <div><span class="lbl">Payment method (demo only, nothing is charged)</span><div class="opts" role="radiogroup">
-          ${[['gcash', 'GCash'], ['maya', 'Maya'], ['card', 'Card'], ['cash', 'Cash on pick-up']].map((m, i) => `<label class="opt"><input type="radio" name="method" value="${m[0]}" ${i ? '' : 'checked'}> ${m[1]}</label>`).join('')}</div></div>
-        <button class="btn block">Confirm booking</button></form>`,
+      <ol class="stepper" aria-label="Booking steps">${BOOK_STEPS.map((s, i) => `<li class="${i + 1 === n ? 'on' : i + 1 < n ? 'done' : ''}"><b>${i + 1 < n ? '✓' : i + 1}</b><span>${s}</span></li>`).join('')}</ol>
+      <p class="muted stepnow" id="stepNow" aria-live="polite"></p>
+      <form data-form="book" data-oninput="quote" class="stack" novalidate>
+        <div class="formerr" id="bookErr" role="alert" hidden></div>
+        <section class="bstep" data-bstep="1" aria-label="Step 1: Trip">
+          <div><label for="service">Service</label><select id="service" name="service">${services.map(s => `<option>${s}</option>`).join('')}</select></div>
+          <div><label for="driveOption">Rental option</label><select id="driveOption" name="driveOption"><option value="self-drive">Self-drive</option><option value="with-driver">With driver</option></select></div>
+          ${driverField}
+          <div class="two"><div><label for="pickup">Pick-up</label><select id="pickup" name="pickup">${opts}</select></div><div><label for="dropoff">Drop-off</label><select id="dropoff" name="dropoff">${opts}</select></div></div>
+        </section>
+        <section class="bstep" data-bstep="2" aria-label="Step 2: Dates and price" hidden>
+          <div class="two"><div><label for="start">Start date</label><input id="start" name="start" type="date" min="${today()}" value="${today()}"></div><div><label for="end">Return date</label><input id="end" name="end" type="date" min="${today()}" value="${today()}"></div></div>
+          <div class="card" id="quote"></div>
+        </section>
+        <section class="bstep" data-bstep="3" aria-label="Step 3: Contract and payment" hidden>
+          <div class="contract"><b>Rental contract</b><br>I will use the vehicle only for the stated trip, return it on time and in the same condition, allow live GPS tracking while the rental is active, and pay for any damage up to the security deposit.</div>
+          ${field('signedName', 'Type your full name to sign', 'autocomplete="name"')}
+          <label class="opt"><input type="checkbox" name="agree"> I agree to the rental contract</label>
+          <div><span class="lbl">Payment method (demo only, nothing is charged)</span><div class="opts" role="radiogroup">
+            ${[['gcash', 'GCash'], ['maya', 'Maya'], ['card', 'Card'], ['cash', 'Cash on pick-up']].map((m, i) => `<label class="opt"><input type="radio" name="method" value="${m[0]}" ${i ? '' : 'checked'}> ${m[1]}</label>`).join('')}</div></div>
+        </section>
+        <section class="bstep" data-bstep="4" aria-label="Step 4: Check and confirm" hidden>
+          <div class="card stack" id="bookSummary"></div>
+        </section>
+        <div class="row stepnav">
+          <button type="button" class="btn btn2" id="bookPrev" data-act="bookPrev" hidden>‹ Back</button>
+          <button type="button" class="btn" id="bookNext" data-act="bookNext">Next: Dates ›</button>
+          <button class="btn" id="bookSend" hidden>Confirm booking</button>
+        </div>
+      </form>`,
       after: () => {
         $('#dropoff').value = 'Baguio';
         const sync = () => { const w = $('#driverWrap'); if (w) w.style.display = $('#driveOption').value === 'with-driver' ? '' : 'none'; };
         $('form[data-form=book]').addEventListener('input', sync);
-        sync(); quote();
+        sync(); quote(); bookStepView();
       } };
   },
 
@@ -379,13 +418,74 @@ async function liveTick() {
 async function quote() {
   const f = $('form[data-form=book]'); if (!f) return;
   const d = Object.fromEntries(new FormData(f)), box = $('#quote');
+  S.view.quote = null;
   if (d.pickup === d.dropoff) { box.innerHTML = '<p class="muted">Choose different pick-up and drop-off places to see the price.</p>'; return; }
   try {
     const q = await api('/quote', 'POST', { vehicleId: S.view.vehicle.id, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end });
+    if (!f.isConnected) return;
+    S.view.quote = q;
     const v = S.view.vehicle;
     box.innerHTML = `<h3>Price breakdown</h3>${kv(`Rental (${q.days} day${q.days > 1 ? 's' : ''} × ${peso(v.ratePerDay)})`, peso(q.rental))}${kv(`Distance fee (${q.distanceKm} km × ${peso(v.ratePerKm)})`, peso(q.distanceFee))}
       ${kv('Security deposit (refundable)', peso(q.deposit))}${kv('Total', peso(q.total), 'total')}<p class="muted">Estimated drive time: ${q.etaHours} hours</p>`;
   } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+/* ---------- guided booking flow: 1 Trip, 2 Dates, 3 Contract, 4 Confirm ---------- */
+const BOOK_STEPS = ['Trip', 'Dates', 'Contract', 'Confirm'];
+function bookStepView() {
+  const f = $('form[data-form=book]'); if (!f) return;
+  const n = S.bookStep;
+  f.querySelectorAll('.bstep').forEach(el => { el.hidden = Number(el.dataset.bstep) !== n; });
+  document.querySelectorAll('.stepper li').forEach((el, i) => {
+    const done = i + 1 < n;
+    el.classList.toggle('on', i + 1 === n); el.classList.toggle('done', done);
+    el.querySelector('b').textContent = done ? '✓' : String(i + 1);
+  });
+  $('#stepNow').textContent = `Step ${n} of 4: ${BOOK_STEPS[n - 1]}`;
+  $('#bookPrev').hidden = n === 1;
+  $('#bookNext').hidden = n === 4;
+  $('#bookSend').hidden = n !== 4;
+  if (n < 4) $('#bookNext').textContent = `Next: ${BOOK_STEPS[n]} ›`;
+  const err = $('#bookErr'); err.hidden = true; err.textContent = '';
+  if (n === 4) bookSummary();
+}
+function bookProblem(n) {
+  const f = $('form[data-form=book]'); if (!f) return 'The booking form is not ready. Reload the page.';
+  const d = Object.fromEntries(new FormData(f));
+  if (n === 1) {
+    if (d.pickup === d.dropoff) return 'Pick-up and drop-off must be different places. Choose another place.';
+    if (d.driveOption === 'with-driver' && !d.driverId) return 'This owner has no verified driver yet. Choose Self-drive, or ask the owner to add a driver.';
+  }
+  if (n === 2) {
+    if (!d.start) return 'Choose a pick-up date.';
+    if (!d.end) return 'Choose a return date.';
+    if (d.end < d.start) return 'The return date must be the same as or after the pick-up date.';
+    if (!S.view.quote || !S.view.quote.total) return 'The price is not ready. Check the places and dates, then wait for the price to show.';
+  }
+  if (n === 3) {
+    if (!String(d.signedName || '').trim()) return 'Type your full name to sign the contract.';
+    if (!d.agree) return 'Tick the box to agree to the rental contract.';
+  }
+  return '';
+}
+function bookCheck(n) {
+  const msg = bookProblem(n), e = $('#bookErr');
+  if (!msg) return true;
+  e.textContent = msg; e.hidden = false;
+  if (e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
+  return false;
+}
+function bookSummary() {
+  const f = $('form[data-form=book]'); if (!f) return;
+  const d = Object.fromEntries(new FormData(f)), v = S.view.vehicle, q = S.view.quote;
+  const sel = f.querySelector('#driverId');
+  const driver = d.driveOption === 'with-driver' ? 'With driver' + (sel && sel.options[sel.selectedIndex] ? ': ' + esc(sel.options[sel.selectedIndex].textContent) : '') : 'Self-drive';
+  $('#bookSummary').innerHTML = `<h3>${esc(v.name)} · ${esc(v.plate)}</h3>
+    ${kv('Service', esc(d.service))}${kv('Rental option', driver)}
+    ${kv('Pick-up', esc(d.pickup))}${kv('Drop-off', esc(d.dropoff))}${kv('Dates', `${fmtDate(d.start)} to ${fmtDate(d.end)}`)}
+    ${kv('Signed by', esc(String(d.signedName || '').trim()))}${kv('Payment', esc(label(d.method)))}
+    ${q && q.total ? kv('Total', peso(q.total), 'total') : ''}
+    <p class="muted">Check the details. When you press Confirm booking, RydeHaul signs the contract with your name and sends the booking to the owner.</p>`;
 }
 function resize(file) {
   return new Promise((res, rej) => {
@@ -431,8 +531,12 @@ const A = {
   type: el => { S.type = el.dataset.type; $('#types').innerHTML = typeChips(); $('#vlist').innerHTML = vlist(); },
   book: el => {
     if (S.user.licenseStatus !== 'verified') { toast('Upload your ID and wait for verification before booking'); S.tab = 'profile'; return show(); }
-    S.view = { name: 'book', vehicle: byId(S.vehicles, el.dataset.id) }; show();
+    S.bookStep = 1; S.view = { name: 'book', vehicle: byId(S.vehicles, el.dataset.id) }; show();
   },
+  bookNext: () => { if (bookCheck(S.bookStep)) { S.bookStep++; bookStepView(); } },
+  bookPrev: () => { if (S.bookStep > 1) { S.bookStep--; bookStepView(); } },
+  a11yBig: () => { S.a11y.big = !S.a11y.big; saveA11y(); redraw(); },
+  a11yDark: () => { S.a11y.dark = !S.a11y.dark; saveA11y(); redraw(); },
   track: el => { S.view = { name: 'track', id: el.dataset.id }; show(); },
   share: () => {
     if (!navigator.geolocation) return toast('This device does not support GPS');
@@ -459,7 +563,17 @@ const A = {
     toast(detour ? 'Simulating a trip with a detour' : 'Simulating the trip');
   },
   stop: () => { stopTracking(); toast('Stopped sharing'); },
-  bact: async el => { await api(`/bookings/${el.dataset.id}/action`, 'POST', { action: el.dataset.do }); toast('Booking updated'); show(); },
+  bact: async el => {
+    const act = el.dataset.do, id = el.dataset.id;
+    if (act === 'cancel' || act === 'reject') {
+      const b = byId(S.bookings, id);
+      const line = b ? `${esc(b.vehicleName)}, ${fmtDate(b.start)} to ${fmtDate(b.end)}.` : '';
+      const what = act === 'cancel' ? 'Cancel this booking?' : 'Reject this request?';
+      const msg = act === 'cancel' ? 'The booking will be cancelled. You can book the vehicle again later.' : 'The renter will see that this request was rejected.';
+      return confirmDlg(what, `<p class="muted">${line} ${msg}</p>`, async () => { await api(`/bookings/${id}/action`, 'POST', { action: act }); toast('Booking updated'); show(); }, act === 'cancel' ? 'Yes, cancel booking' : 'Yes, reject request');
+    }
+    await api(`/bookings/${id}/action`, 'POST', { action: act }); toast('Booking updated'); show();
+  },
   returnForm: el => {
     const b = byId(S.bookings, el.dataset.id), v = byId(S.vehicles, b.vehicleId);
     dialog('Return inspection', `${field('mileage', 'Mileage at return (km)', `type="number" min="${v.mileage}"`, v.mileage)}
@@ -543,26 +657,50 @@ const A = {
 const F = {
   auth: async f => {
     const d = Object.fromEntries(new FormData(f));
-    if (S.auth !== 'register') d.deviceToken = deviceTokenFor(d.email);
+    const email = String(d.email || '').trim(), pw = String(d.password || '');
+    if (S.auth === 'register') {
+      if (String(d.name || '').trim().length < 2) return toast('Type your full name.');
+      if (!String(d.phone || '').trim()) return toast('Type your mobile number.');
+    }
+    if (!email) return toast('Type your email address.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Type a valid email address, like name@email.com.');
+    if (!pw) return toast('Type your password.');
+    if (S.auth === 'register') {
+      if (pw.length < 10 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return toast('Password needs at least 10 characters, with letters and numbers.');
+      if (!d.agree) return toast('Tick the box to agree to the privacy notice.');
+    }
+    d.email = email;
+    if (S.auth !== 'register') d.deviceToken = deviceTokenFor(email);
     const r = await api(S.auth === 'register' ? '/register' : '/login', 'POST', d);
     if (r.twoFactor === 'setup') { S.twoFA = { mode: 'setup', setupToken: r.setupToken, secret: r.secret, otpauth: r.otpauth }; return authScreen(); }
     if (r.twoFactor === 'required') { forgetDevice(d.email); S.twoFA = { mode: 'verify', challengeToken: r.challengeToken, email: String(d.email || '') }; return authScreen(); }
     finishLogin(r);
   },
   setup2fa: async f => {
-    const r = await api('/login/2fa/setup', 'POST', { setupToken: S.twoFA.setupToken, code: new FormData(f).get('code') });
+    const code = String(new FormData(f).get('code') || '').trim();
+    if (code.length < 6) return toast('Type the 6-digit code from your authenticator app.');
+    const r = await api('/login/2fa/setup', 'POST', { setupToken: S.twoFA.setupToken, code });
     S.twoFA = { mode: 'codes', codes: r.recoveryCodes, token: r.token, user: r.user, deviceToken: r.deviceToken };
     authScreen();
   },
   verify2fa: async f => {
-    const r = await api('/login/2fa', 'POST', { challengeToken: S.twoFA.challengeToken, code: new FormData(f).get('code') });
+    const code = String(new FormData(f).get('code') || '').trim();
+    if (code.length < 6) return toast('Type the 6-digit code from your app or a recovery code.');
+    const r = await api('/login/2fa', 'POST', { challengeToken: S.twoFA.challengeToken, code });
     finishLogin(r);
   },
   book: async f => {
-    const d = Object.fromEntries(new FormData(f));
-    await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, driveOption: d.driveOption, driverId: d.driverId || null, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end,
-      signedName: d.signedName, agree: !!d.agree, method: d.method });
-    toast('Booking sent to the owner'); S.view = null; S.tab = 'bookings'; show();
+    if (S.bookStep < 4) { if (bookCheck(S.bookStep)) { S.bookStep++; bookStepView(); } return; } // Enter key on an early step moves to the next step
+    const bad = bookProblem(1) || bookProblem(2) || bookProblem(3);
+    if (bad) return toast(bad);
+    bookSummary();
+    const sum = $('#bookSummary').innerHTML;
+    confirmDlg('Confirm booking?', `<div class="stack">${sum}</div>`, async () => {
+      const d = Object.fromEntries(new FormData(f));
+      await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, driveOption: d.driveOption, driverId: d.driverId || null, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end,
+        signedName: d.signedName, agree: !!d.agree, method: d.method });
+      toast('Booking sent to the owner'); S.bookStep = 1; S.view = null; S.tab = 'bookings'; show();
+    }, 'Confirm and sign');
   },
   license: async f => {
     const file = f.file.files[0], selfie = f.selfie.files[0];
@@ -585,6 +723,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => { const el = e.target.closest('[data-oninput]'); if (el) I[el.dataset.oninput](el); });
 
 /* ---------- start ---------- */
+applyA11y();
 (async () => {
   if (S.token) { try { S.user = await api('/me'); return go(); } catch { /* token expired */ } }
   authScreen();

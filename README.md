@@ -44,6 +44,8 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - **2FA** = every role logs in with a password plus a 6-digit code from an authenticator app (TOTP, 30 seconds, one step before/after allowed). Each account gets 8 one-time recovery codes. After a correct code, the server trusts that browser for 30 days (signed device token). The login session also lasts 30 days. Profile lists the trusted browsers, and any of them can be removed. 2FA events are in the audit log.
 - **Self-drive vs With driver** = both need a verified renter. A **With driver** booking also needs a verified driver profile of that vehicle's owner. The owner or an admin can verify the driver license.
 - **Contract** = the typed name, date, terms version, driver (if any), and a SHA-256 fingerprint are saved with each booking.
+- **Guided booking** = the Book screen has 4 short steps (1 Trip, 2 Dates, 3 Contract, 4 Confirm) with a progress bar, simple error messages, and a "Confirm booking?" dialog before the booking is sent.
+- **Display settings** = **Bigger text** and **Dark mode** buttons on every screen (login too). In dark mode, text turns white, the background turns dark gray, buttons and tiles turn orange, and the logo is inverted to white. Photos and the map keep their normal colors. The settings are saved in the browser only.
 
 ## Project files
 - `server.js`: REST API, security, and static file server (Node built-ins only)
@@ -53,6 +55,7 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - `docs/01-SYSTEM-GUIDE.md`: all flows, code, and API explained in simple words
 - `docs/02-DATABASE-ERD.md`: improved ERD, data dictionary, normalization
 - `docs/03-SECURITY-ISO.md`: sensitive data, security controls, ISO 27001 / ISO 25010, Data Privacy Act
+- `docs/dfd/04-DFD.md`: current Data Flow Diagram (Context + Level 1, with 2FA), kept separate from the research paper; pictures in `docs/dfd/figures/` (rebuild with `python build-dfd.py` from `docs/dfd/`)
 - `data/`: created on first run (database, encrypted uploads, server secret)
 
 ## Limitations
