@@ -4,7 +4,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const app = $('#app');
-const S = { token: localStorage.getItem('rh_token'), user: null, tab: null, view: null, auth: 'login',
+const S = { token: localStorage.getItem('rh_token'), user: null, tab: null, view: null, auth: 'login', twoFA: null,
             q: '', type: 'All', timers: [], map: null, layer: null, fitted: false, watch: null, sim: null,
             vehicles: [], bookings: [], trackT: null };
 
@@ -31,6 +31,12 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) { if (r.status === 401 && S.token) logout(); throw new Error(d.error || 'Something went wrong'); }
   return d;
 }
+// Trusted browsers: one saved token per account so a browser can skip the 2FA code for 30 days.
+const deviceMap = () => { try { return JSON.parse(localStorage.getItem('rh_devices') || '{}'); } catch { return {}; } };
+const deviceTokenFor = email => deviceMap()[String(email || '').toLowerCase()] || '';
+const deviceIdFor = email => { try { const t = deviceTokenFor(email); return JSON.parse(atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).did || ''; } catch { return ''; } };
+function rememberDevice(email, token) { if (!email || !token) return; const m = deviceMap(); m[String(email).toLowerCase()] = token; localStorage.setItem('rh_devices', JSON.stringify(m)); }
+function forgetDevice(email) { const m = deviceMap(); delete m[String(email || '').toLowerCase()]; localStorage.setItem('rh_devices', JSON.stringify(m)); }
 
 function dialog(title, html, fn, submit = 'Save') {
   const d = $('#dlg');
@@ -44,24 +50,60 @@ function dialog(title, html, fn, submit = 'Save') {
 const field = (id, text, attrs = '', val = '') => `<div><label for="${id}">${text}</label><input id="${id}" name="${id}" value="${esc(val)}" ${attrs}></div>`;
 const kv = (a, b, cls = '') => `<div class="kv ${cls}"><span>${a}</span><span>${b}</span></div>`;
 
-/* ---------- auth ---------- */
+/* ---------- auth (password + two-factor code) ---------- */
 function authScreen() {
-  const reg = S.auth === 'register';
+  const t = S.twoFA;
+  $('#toast').classList.remove('show'); $('#toast').textContent = '';
+  let body;
+  if (t?.mode === 'setup') {
+    const shown = t.secret.match(/.{1,4}/g).map(g => `<span class="kg">${esc(g)}</span>`).join(' ');
+    body = `<form data-form="setup2fa" class="stack" novalidate>
+      <h2>Set up two-factor authentication</h2>
+      <p class="muted">RydeHaul needs two steps at login. Step one is your password. Step two is a 6-digit code from an authenticator app (for example Google Authenticator or Microsoft Authenticator). After you enter the code, this browser is trusted for 30 days and only needs your password.</p>
+      <ol class="muted steps"><li>Open your authenticator app and choose <b>Add account</b>.</li><li>Choose <b>Enter a setup key</b>.</li><li>Type the key below, choose <b>Time based</b>, then press Add.</li><li>Type the 6-digit code from the app here.</li></ol>
+      <div><span class="lbl">Setup key</span><code class="key">${shown}</code></div>
+      ${field('code', '6-digit code from the app', 'inputmode="numeric" autocomplete="one-time-code" maxlength="7" autofocus')}
+      <button class="btn block">Verify and turn on 2FA</button>
+      <button type="button" class="link" data-act="cancel2fa">Cancel and go back</button>
+    </form>`;
+  } else if (t?.mode === 'verify') {
+    body = `<form data-form="verify2fa" class="stack" novalidate>
+      <h2>Two-factor code</h2>
+      <p class="muted">Open your authenticator app and type the 6-digit code for <b>${esc(t.email)}</b>. You can also type one of your recovery codes. After a correct code, this browser will skip the code for 30 days.</p>
+      ${field('code', '6-digit code or recovery code', 'inputmode="text" autocomplete="one-time-code" maxlength="14" autofocus')}
+      <button class="btn block">Log in</button>
+      <button type="button" class="link" data-act="cancel2fa">Back to log in</button>
+    </form>`;
+  } else if (t?.mode === 'codes') {
+    body = `<div class="stack">
+      <h2>Save your recovery codes</h2>
+      <p class="muted">Two-factor authentication is on. Each code below works one time if you lose your phone. Keep them private and do not show them to anyone.</p>
+      <div class="card codes">${t.codes.map(c => `<code>${esc(c)}</code>`).join('')}</div>
+      <button class="btn block" data-act="finish2fa">I saved my codes. Continue</button>
+    </div>`;
+  } else {
+    const reg = S.auth === 'register';
+    body = `<div class="chips"><button class="chip ${reg ? '' : 'on'}" data-act="auth" data-mode="login">Log in</button><button class="chip ${reg ? 'on' : ''}" data-act="auth" data-mode="register">Create account</button></div>
+    <form data-form="auth" class="stack" novalidate>
+      ${reg ? field('name', 'Full name', 'autocomplete="name"') + field('phone', 'Mobile number', 'type="tel" autocomplete="tel"') +
+        `<div class="opts" role="radiogroup" aria-label="I am a"><label class="opt"><input type="radio" name="role" value="renter" checked> Renter</label><label class="opt"><input type="radio" name="role" value="owner"> Car owner</label></div>` : ''}
+      ${field('email', 'Email', 'type="email" autocomplete="email"')}
+      ${field('password', reg ? 'Password (at least 10 characters, with letters and numbers)' : 'Password', `type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
+      ${reg ? `<label class="opt"><input type="checkbox" name="agree"> I agree to the privacy notice: my ID, selfie, and trip data are stored securely and used only for rental verification and safety.</label>` : ''}
+      <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
+    </form>
+    <p class="muted">Demo accounts: renter@rydehaul.ph / RydeRenter2026, owner@rydehaul.ph / RydeOwner2026, admin@rydehaul.ph / RydeAdmin2026. All use 2FA: the first login shows a setup key, and after a correct code the browser is trusted for 30 days.</p>`;
+  }
   app.innerHTML = `<div class="auth"><img class="auth-logo" src="logo.png" alt="RydeHaul: car rental, tracking, long term services">
-  <p class="muted tagline">Rent a ride for hauling, moving, and long trips.</p>
-  <div class="chips"><button class="chip ${reg ? '' : 'on'}" data-act="auth" data-mode="login">Log in</button><button class="chip ${reg ? 'on' : ''}" data-act="auth" data-mode="register">Create account</button></div>
-  <form data-form="auth" class="stack" novalidate>
-    ${reg ? field('name', 'Full name', 'autocomplete="name"') + field('phone', 'Mobile number', 'type="tel" autocomplete="tel"') +
-      `<div class="opts" role="radiogroup" aria-label="I am a"><label class="opt"><input type="radio" name="role" value="renter" checked> Renter</label><label class="opt"><input type="radio" name="role" value="owner"> Car owner</label></div>` : ''}
-    ${field('email', 'Email', 'type="email" autocomplete="email"')}
-    ${field('password', 'Password (at least 8 characters)', `type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"`)}
-    ${reg ? `<label class="opt"><input type="checkbox" name="agree"> I agree to the privacy notice: my ID, selfie, and trip data are stored securely and used only for rental verification and safety.</label>` : ''}
-    <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
-  </form>
-  <p class="muted">Demo accounts: renter@rydehaul.ph / renter123, owner@rydehaul.ph / owner123, admin@rydehaul.ph / admin123</p></div>`;
+  <p class="muted tagline">Rent a ride for hauling, moving, and long trips.</p>${body}</div>`;
+}
+function finishLogin(r) {
+  S.token = r.token; S.user = r.user; localStorage.setItem('rh_token', r.token);
+  if (r.deviceToken && r.user) rememberDevice(r.user.email, r.deviceToken);
+  S.twoFA = null; S.auth = 'login'; go();
 }
 function logout() {
-  localStorage.removeItem('rh_token'); S.token = null; S.user = null; S.view = null; clearTimers(); authScreen();
+  localStorage.removeItem('rh_token'); S.token = null; S.user = null; S.view = null; S.twoFA = null; clearTimers(); authScreen();
 }
 function go() { S.tab = TABS[S.user.role][0][0]; S.view = null; show(); }
 
@@ -208,9 +250,15 @@ const SCREENS = {
   },
 
   async profile() {
-    const me = S.user = await api('/me'), st = me.licenseStatus;
+    const [me, devices] = await Promise.all([api('/me'), api('/devices')]);
+    S.user = me; const st = me.licenseStatus;
     const txt = { none: 'Not uploaded', pending: 'Waiting for admin check', verified: 'Verified', rejected: 'Rejected, upload a clearer photo' }[st];
-    return { html: `<h1>Profile</h1><div class="card stack"><h3>${esc(me.name)}</h3><p class="muted">${esc(me.email)} · ${esc(me.phone || 'No phone added')}</p></div>
+    const dev = d => `<div class="row"><div><b>${esc(d.label)}</b><p class="muted">Trusted ${new Date(d.createdAt).toLocaleDateString('en-PH')} · ends ${new Date(d.expiresAt).toLocaleDateString('en-PH')}</p></div><button class="btn btn2 sm" data-act="removeDevice" data-id="${d.id}">Remove</button></div>`;
+    return { html: `<h1>Profile</h1><div class="card stack"><h3>${esc(me.name)}</h3><p class="muted">${esc(me.email)} · ${esc(me.phone || 'No phone added')}</p>
+      ${kv('Two-factor authentication', me.twoFactorEnabled ? 'On (authenticator app)' : 'Not set up yet')}</div>
+      <div class="card stack"><h3>Trusted browsers (2FA)</h3>
+      <p class="muted">After a correct 6-digit code, a browser can log in with only the password for 30 days. Remove a browser you do not use. This browser: ${deviceTokenFor(me.email) ? 'trusted' : 'not trusted yet'}.</p>
+      ${devices.length ? devices.map(dev).join('') : '<p class="muted">No trusted browsers yet.</p>'}</div>
       <div class="card stack"><div class="row"><h3>Valid ID</h3><span class="chip s-${st === 'none' ? 'none' : st}">${txt}</span></div>
       <p class="muted">Upload a clear photo of the front of your driver’s license or any valid government-issued ID, and a selfie holding the same ID. Photos are stored encrypted and seen only by the admin. Owners can only rent to verified renters.</p>
       <form data-form="license" class="stack">
@@ -357,6 +405,13 @@ const vehicleForm = (v = {}, adding = false) =>
 const byId = (list, id) => list.find(x => x.id === id);
 const A = {
   auth: el => { S.auth = el.dataset.mode; authScreen(); },
+  cancel2fa: () => { S.twoFA = null; S.auth = 'login'; authScreen(); },
+  finish2fa: () => finishLogin({ token: S.twoFA.token, user: S.twoFA.user, deviceToken: S.twoFA.deviceToken }),
+  removeDevice: async el => {
+    await api('/devices/' + el.dataset.id + '/remove', 'POST');
+    if (el.dataset.id === deviceIdFor(S.user.email)) forgetDevice(S.user.email);
+    toast('Browser removed. It needs the 2FA code at the next login'); show();
+  },
   logout, reload: show, closeDlg: () => $('#dlg').close(),
   tab: el => { S.tab = el.dataset.tab; S.view = null; show(); },
   back: () => { S.view = null; show(); },
@@ -376,10 +431,15 @@ const A = {
   sim: el => {
     stopTracking();
     const b = S.trackT.booking, detour = el.dataset.detour === '1', N = 30; let i = 0;
+    // A detour is a side trip. Offset at right angles to the route so the vehicle leaves the safe zone.
+    const dLat = b.dropoff.lat - b.pickup.lat, dLng = b.dropoff.lng - b.pickup.lng;
+    const k = Math.cos((b.pickup.lat + b.dropoff.lat) / 2 * Math.PI / 180) || 1;
+    const len = Math.hypot(dLat, dLng * k) || 1;
     S.sim = setInterval(async () => {
       i++; const t = i / N;
-      const lat = b.pickup.lat + (b.dropoff.lat - b.pickup.lat) * t + (detour && t > .3 && t < .8 ? 0.45 * Math.sin(Math.PI * (t - .3) / .5) : 0);
-      const lng = b.pickup.lng + (b.dropoff.lng - b.pickup.lng) * t;
+      const off = detour && t > .3 && t < .8 ? 0.45 * Math.sin(Math.PI * (t - .3) / .5) : 0;
+      const lat = b.pickup.lat + dLat * t + off * (dLng * k) / len;
+      const lng = b.pickup.lng + dLng * t - off * dLat / len / k;
       try { await sendLocation(b.id, lat, lng); } catch (e) { toast(e.message); stopTracking(); }
       if (i >= N) stopTracking();
     }, 1200);
@@ -469,8 +529,21 @@ const A = {
 /* ---------- form submits and live inputs ---------- */
 const F = {
   auth: async f => {
-    const d = Object.fromEntries(new FormData(f)), r = await api(S.auth === 'register' ? '/register' : '/login', 'POST', d);
-    S.token = r.token; S.user = r.user; localStorage.setItem('rh_token', r.token); go();
+    const d = Object.fromEntries(new FormData(f));
+    if (S.auth !== 'register') d.deviceToken = deviceTokenFor(d.email);
+    const r = await api(S.auth === 'register' ? '/register' : '/login', 'POST', d);
+    if (r.twoFactor === 'setup') { S.twoFA = { mode: 'setup', setupToken: r.setupToken, secret: r.secret }; return authScreen(); }
+    if (r.twoFactor === 'required') { forgetDevice(d.email); S.twoFA = { mode: 'verify', challengeToken: r.challengeToken, email: String(d.email || '') }; return authScreen(); }
+    finishLogin(r);
+  },
+  setup2fa: async f => {
+    const r = await api('/login/2fa/setup', 'POST', { setupToken: S.twoFA.setupToken, code: new FormData(f).get('code') });
+    S.twoFA = { mode: 'codes', codes: r.recoveryCodes, token: r.token, user: r.user, deviceToken: r.deviceToken };
+    authScreen();
+  },
+  verify2fa: async f => {
+    const r = await api('/login/2fa', 'POST', { challengeToken: S.twoFA.challengeToken, code: new FormData(f).get('code') });
+    finishLogin(r);
   },
   book: async f => {
     const d = Object.fromEntries(new FormData(f));

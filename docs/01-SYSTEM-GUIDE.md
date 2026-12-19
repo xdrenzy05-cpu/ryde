@@ -22,9 +22,11 @@ its route (geofence). At the end, the owner inspects the vehicle and returns the
 
 | Role | What they can do | Demo login |
 |---|---|---|
-| Renter | Register, upload ID + selfie, browse vehicles, get a quote, book, sign contract, track trip, cancel, review owner | renter@rydehaul.ph / renter123 |
-| Car owner | Register, add vehicles, upload OR/CR, add drivers + driver license, verify own drivers, manage fleet and maintenance, approve/reject bookings, start rental, watch live map, inspect return, add expenses, see reports | owner@rydehaul.ph / owner123 |
-| Admin | Review renter IDs + selfies, review vehicle OR/CR, review driver licenses, see all users, see system summary, see audit log | admin@rydehaul.ph / admin123 |
+| Renter | Register, upload ID + selfie, browse vehicles, get a quote, book, sign contract, track trip, cancel, review owner | renter@rydehaul.ph / RydeRenter2026 |
+| Car owner | Register, add vehicles, upload OR/CR, add drivers + driver license, verify own drivers, manage fleet and maintenance, approve/reject bookings, start rental, watch live map, inspect return, add expenses, see reports | owner@rydehaul.ph / RydeOwner2026 |
+| Admin | Review renter IDs + selfies, review vehicle OR/CR, review driver licenses, see all users, see system summary, see audit log | admin@rydehaul.ph / RydeAdmin2026 |
+
+All three demo accounts need a 6-digit code from an authenticator app at login (2FA). The first login shows the setup key. See Flow 2.
 
 The admin account is created by the seed data. Registration only allows Renter or Car owner.
 
@@ -66,7 +68,7 @@ The browser app uses plain JavaScript. Maps use Leaflet + OpenStreetMap from the
 | `public/style.css` | Brand styles (black + orange) and layout |
 | `public/logo*.png`, `favicon.png`, `icon-512.png` | Brand images and home-screen icons |
 | `public/manifest.webmanifest` | Makes the app installable to a phone home screen |
-| `tests/smoke.js` | Starts the server on a temp folder and checks 40 things end to end |
+| `tests/smoke.js` | Starts the server on a temp folder and checks 53 things end to end |
 | `database/schema.sql` | MySQL/MariaDB table design for production (ERD source) |
 | `docs/` | This guide, the ERD, and the security/ISO guide |
 | `data/` | Created on first run (not included in the ZIP) |
@@ -83,7 +85,7 @@ Read the file from top to bottom. It is in this order:
 2. **Storage** — `load()` reads `data/db.json` (or creates seed data). `save()` writes the whole
    object to a temp file, then renames it. Renaming is atomic, so a crash does not leave half a file.
 3. **Security** — `hash()` and `checkPw()` use scrypt. `makeToken()` makes a token = payload + HMAC signature.
-   `userFromToken()` checks the signature with `timingSafeEqual` and checks the 7-day expiry.
+   `userFromToken()` checks the signature with `timingSafeEqual` and checks the 30-day expiry.
 4. **Geo and pricing** — `haversine()` (distance between two points), `distToRoute()` (distance from a
    point to the route), `quote()` (price breakdown), `place()` (checks coordinates).
 5. **Serializers** — `pubUser()` removes the password hash. `vehicleOut()` adds owner name, owner rating,
@@ -114,19 +116,38 @@ Read the file from top to bottom. It is in this order:
 ### Flow 1 — Register
 1. Renter/owner fills the form in `authScreen()` and ticks the privacy notice checkbox.
 2. `F.auth` sends `POST /api/register` with name, phone, role, email, password, agree.
-3. Server checks: rate limit, name length, email format, password >= 8 characters, role is renter/owner,
-   `agree` is true, email is not used yet.
+3. Server checks: rate limit, name length, email format, password rule (`passwordOk()`: at least 10 characters, with letters and numbers), role is renter/owner, `agree` is true, email is not used yet.
 4. Server creates the user: `pass = scrypt(password)`, `privacyConsent = { version, at }`,
    `licenseStatus = 'none'` for renter (or `'n/a'` for owner).
-5. Server writes `audit('user.register')`, saves, and returns `{ token, user }` (without the password hash).
-6. Browser saves the token and opens the first tab of that role (`go()`).
+5. Server writes `audit('user.register')`, saves, and returns the 2FA setup step `{ twoFactor: 'setup', setupToken, secret, otpauth }`. **No session token yet.**
+6. Browser shows the setup key and asks for the 6-digit code (Flow 2b). After that, the user is logged in.
 
-### Flow 2 — Login
+### Flow 2 — Login (password + 2FA)
 1. `POST /api/login` with email and password.
 2. Rate limit: max 50 tries per 10 minutes per address, max 10 tries per email.
 3. Server finds the user by email and checks the password with `checkPw()`
    (scrypt the typed password with the saved salt, then compare with `timingSafeEqual`).
-4. Success → audit + save + return token. Failure → audit `login.failed` + return 401 "Wrong email or password".
+4. Failure → audit `login.failed` + return 401 "Wrong email or password".
+5. If the account has no authenticator yet → return the 2FA setup step (Flow 2b).
+5a. **Trusted browser:** if the browser sends a valid `deviceToken` for this account (see step 10), skip 2FA.
+   Audit `login.trusted_device` and return `{ token, user, trustedDevice: true }`.
+6. If 2FA is on → audit `login.password.ok` and return `{ twoFactor: 'required', challengeToken }`.
+   The challenge token is signed and expires in 5 minutes. It is not a session token.
+7. **Flow 2a — Verify code:** `POST /api/login/2fa` with `{ challengeToken, code }`.
+   The server checks the 6-digit code with `checkTotp()` (HMAC-SHA1, 30-second step, one step before/after).
+   A recovery code also works once; it is removed after use. Success → audit `2fa.success` (or `2fa.recovery`) + `login.success` + return `{ token, user, deviceToken }`. Wrong code → audit `2fa.failed` + 401.
+8. **Flow 2b — Set up authenticator:** `POST /api/login/2fa/setup` with `{ setupToken, code }`.
+   The server checks the code from the setup secret. Success → saves `twoFA = { enabled, secret, recovery: [8 hashes], enabledAt }`,
+   audits `2fa.enabled` + `login.success`, and returns `{ token, user, recoveryCodes, deviceToken }`. The recovery codes are shown once.
+   Wrong setup code → audit `2fa.setup.failed` + 401. Rate limit on both 2FA routes: 10 tries per account per 10 minutes.
+9. Browser saves the token (`finishLogin()`), shows the recovery codes once, then opens the first tab of the role (`go()`).
+   The server never sends the 2FA secret or recovery hashes through `/api/me`; it only sends `twoFactorEnabled`.
+10. **Trusted browser (30 days):** after a correct code, the server calls `trustDevice(u, req)`. It saves
+   `{ id, label, createdAt, expiresAt }` in `u.trustedDevices` and returns a signed `deviceToken` (payload `{ uid, did }`, 30 days).
+   The browser saves it in `localStorage['rh_devices']` as a map by email, so one browser can trust all demo accounts.
+   `POST /api/login` with a valid `deviceToken` skips the code. `GET /api/devices` lists the trusted browsers.
+   `POST /api/devices/:id/remove` removes one (audit `device.remove`), so that browser needs the code again.
+   The session token also lasts 30 days. Logout removes the session token but keeps the device trust.
 
 ### Flow 3 — Renter ID + selfie verification
 1. Renter opens Profile. Two file inputs: ID photo and selfie holding the ID.
@@ -295,7 +316,7 @@ pending --approve--> approved --start--> active --return--> completed
 
 ### Flow 13 — Audit log
 - Sensitive actions are saved in `db.audit` (newest first, max 1000 rows):
-  register, login success/failed, ID upload/view/verify/reject, OR/CR upload/view/verify/reject,
+  register, login success/failed, 2FA setup/enabled/success/failed/recovery, trusted browser login/remove (login.trusted_device, device.remove), ID upload/view/verify/reject, OR/CR upload/view/verify/reject,
   vehicle add, booking create/approve/reject/start/cancel/return.
 - Admin **Audit log** → `GET /api/admin/audit` shows the newest 100 with the user's name.
 - This answers "who looked at the license?" and "who changed this booking?".
@@ -306,8 +327,12 @@ pending --approve--> approved --start--> active --return--> completed
 
 | Method | Path | Who can call | What it does |
 |---|---|---|---|
-| POST | `/api/register` | public | Create renter/owner account (needs privacy consent) |
-| POST | `/api/login` | public | Get a token |
+| POST | `/api/register` | public | Create renter/owner account (needs privacy consent, strong password). Returns the 2FA setup step |
+| POST | `/api/login` | public | Check password. Skips 2FA if `deviceToken` is valid for this account. Else returns the 2FA challenge or the setup step |
+| POST | `/api/login/2fa/setup` | public (setup token) | Confirm the first code and turn on 2FA. Returns token + 8 recovery codes + deviceToken |
+| POST | `/api/login/2fa` | public (challenge token) | Check the 6-digit code or one recovery code. Returns the session token + deviceToken |
+| GET | `/api/devices` | any logged-in | List own trusted browsers (2FA skipped for 30 days) |
+| POST | `/api/devices/:id/remove` | any logged-in | Remove one trusted browser. It needs the 2FA code again |
 | GET | `/api/me` | any logged-in | Own profile |
 | POST | `/api/license` | renter | Upload ID photo + selfie |
 | GET | `/api/drivers` | owner | Own driver profiles |
@@ -372,7 +397,7 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
 
 | Collection | Main fields |
 |---|---|
-| `users` | id, name, email, phone, role, pass (scrypt hash), licenseStatus, privacyConsent, licenseAt, reviewedBy/At, createdAt |
+| `users` | id, name, email, phone, role, pass (scrypt hash), licenseStatus, privacyConsent, licenseAt, reviewedBy/At, createdAt, twoFA{enabled, secret (TOTP), recovery (hashed codes), enabledAt} |
 | `vehicles` | id, ownerId, name, type, plate, seats, ratePerDay, ratePerKm, status, docsStatus, mileage, lastServiceKm, serviceEveryKm, geofenceKm, last, docsAt, docsReviewedBy/At, createdAt |
 | `drivers` | id, ownerId, name, phone, licenseNo, status, reviewedBy, reviewedByRole, reviewedAt, createdAt (license photo is an encrypted `.enc` file) |
 | `bookings` | id, renterId, vehicleId, service, driveOption, driverId, driverName, start, end, pickup, dropoff, days, distanceKm, rental, distanceFee, deposit, total, etaHours, status, contract{termsVersion, signedName, signedAt, hash}, payment{method, status, ref}, inspection{mileage, fuel, damage, damageCharge, notes, at}, refund, startedAt, completedAt, createdAt |
@@ -392,7 +417,7 @@ Files in `data/uploads/` are encrypted `.enc` files, never plain photos.
 ```
 cd rydehaul
 npm start          # http://localhost:3000
-npm test           # 40 automatic checks
+npm test           # 53 automatic checks
 ```
 
 To reset the data: close the server, delete `data/`, and run `npm start` again.
@@ -406,6 +431,8 @@ To reset the data: close the server, delete `data/`, and run `npm start` again.
 | API | The set of URLs the browser calls to ask the server for data or to send data |
 | JSON | Text format for data, like `{ "name": "Maria" }` |
 | Token | A signed string that proves the user is logged in |
+| 2FA | Two-factor authentication: password plus a 6-digit code from an authenticator app |
+| TOTP | Time-based one-time password: a code that changes every 30 seconds in the authenticator app |
 | Hash (scrypt) | One-way scramble of a password; you cannot turn it back into the password |
 | HMAC signature | A code made with the server secret that proves a token was not edited |
 | Encryption (AES-256-GCM) | Locking a file with a key so other people cannot read it |

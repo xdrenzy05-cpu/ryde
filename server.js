@@ -78,9 +78,23 @@ const safeEqual = (a, b) => { // compare two strings without leaking how much th
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 const makeToken = u => {
-  const p = Buffer.from(JSON.stringify({ id: u.id, exp: Date.now() + 7 * 864e5 })).toString('base64url');
+  const p = Buffer.from(JSON.stringify({ id: u.id, exp: Date.now() + 30 * 864e5 })).toString('base64url');
   return p + '.' + sign(p);
 };
+// Short-lived signed token for the 2FA steps (minutes, not days).
+const makeShort = (data, mins) => {
+  const p = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + mins * 6e4 })).toString('base64url');
+  return p + '.' + sign(p);
+};
+function readShort(t, purpose) {
+  if (!t) return null;
+  const [p, s] = String(t).split('.');
+  if (!p || !s || !safeEqual(sign(p), s)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(p, 'base64url').toString());
+    return d.exp > Date.now() && d.purpose === purpose ? d : null;
+  } catch { return null; }
+}
 function userFromToken(t) {
   if (!t) return null;
   const [p, s] = t.split('.');
@@ -89,6 +103,71 @@ function userFromToken(t) {
     const d = JSON.parse(Buffer.from(p, 'base64url').toString());
     return d.exp > Date.now() ? db.users.find(u => u.id === d.id) || null : null;
   } catch { return null; }
+}
+
+/* ---------- security: password rule and two-factor authentication (authenticator app, TOTP) ---------- */
+const passwordOk = pw => pw.length >= 10 && pw.length <= 200 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32encode(buf) {
+  let bits = 0, val = 0, out = '';
+  for (const b of buf) {
+    val = (val << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+function b32decode(s) {
+  let bits = 0, val = 0; const out = [];
+  for (const c of String(s).toUpperCase().replace(/[^A-Z2-7]/g, '')) {
+    val = (val << 5) | B32.indexOf(c); bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totpCode(secret, step = Math.floor(Date.now() / 30000)) {
+  const msg = Buffer.alloc(8);
+  msg.writeUInt32BE(Math.floor(step / 2 ** 32), 0); msg.writeUInt32BE(step >>> 0, 4);
+  const h = crypto.createHmac('sha1', b32decode(secret)).update(msg).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+function checkTotp(secret, code) { // current code, plus one step before/after for phone clock drift
+  const c = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(c)) return false;
+  const step = Math.floor(Date.now() / 30000);
+  return [step - 1, step, step + 1].some(s => safeEqual(totpCode(secret, s), c));
+}
+const totpUri = (secret, email) =>
+  `otpauth://totp/RydeHaul:${encodeURIComponent(email)}?secret=${secret}&issuer=RydeHaul&digits=6&period=30&algorithm=SHA1`;
+const recoveryHash = (code, u) => crypto.createHmac('sha256', SECRET)
+  .update(u.id + '|' + String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex');
+const newRecoveryCodes = () => Array.from({ length: 8 }, () =>
+  crypto.randomBytes(4).toString('hex').toUpperCase().match(/.{4}/g).join('-'));
+function setupResponse(u) { // first step for an account that has no authenticator yet
+  const secret = b32encode(crypto.randomBytes(20));
+  return { twoFactor: 'setup', setupToken: makeShort({ uid: u.id, purpose: '2fa-setup', secret }, 10), secret, otpauth: totpUri(secret, u.email) };
+}
+// Trusted browser: after a correct 2FA code, this browser can skip the code for 30 days.
+const TRUST_DAYS = 30;
+function deviceLabel(req) {
+  const ua = str(req?.headers?.['user-agent']);
+  if (/Android/i.test(ua)) return 'Android browser';
+  if (/iPhone|iPad/i.test(ua)) return 'iPhone or iPad browser';
+  if (/Windows/i.test(ua)) return 'Windows browser';
+  if (/Macintosh|Mac OS/i.test(ua)) return 'Mac browser';
+  return 'Browser';
+}
+function trustDevice(u, req) {
+  const t = Date.now();
+  u.trustedDevices = (u.trustedDevices || []).filter(d => Date.parse(d.expiresAt) > t).slice(-9); // keep the 10 newest
+  const d = { id: uid('dev'), label: deviceLabel(req), createdAt: now(), expiresAt: new Date(t + TRUST_DAYS * 864e5).toISOString() };
+  u.trustedDevices.push(d);
+  return makeShort({ uid: u.id, did: d.id, purpose: 'device' }, TRUST_DAYS * 24 * 60);
+}
+function trustedDeviceOk(u, token) {
+  const d = readShort(token, 'device');
+  return !!(d && d.uid === u.id && (u.trustedDevices || []).some(x => x.id === d.did && Date.parse(x.expiresAt) > Date.now()));
 }
 
 /* ---------- geo and pricing ---------- */
@@ -125,7 +204,10 @@ const place = p => {
 };
 
 /* ---------- serializers ---------- */
-const pubUser = u => { const { pass, ...rest } = u; return rest; };
+const pubUser = u => {
+  const { pass, twoFA, trustedDevices, ...rest } = u;
+  return { ...rest, twoFactorEnabled: !!(twoFA && twoFA.enabled) };
+};
 const avgRating = id => {
   const r = db.reviews.filter(x => x.toId === id);
   return r.length ? round(r.reduce((s, x) => s + x.rating, 0) / r.length, 1) : null;
@@ -222,7 +304,7 @@ add('POST', '/api/register', null, ({ req, body }) => {
   const name = str(body.name), email = str(body.email).toLowerCase(), pw = String(body.password || ''), role = body.role;
   if (name.length < 2 || name.length > 80) bad(400, 'Enter your full name');
   if (!/^\S+@\S+\.\S+$/.test(email)) bad(400, 'Enter a valid email');
-  if (pw.length < 8) bad(400, 'Password needs at least 8 characters');
+  if (!passwordOk(pw)) bad(400, 'Password needs at least 10 characters, with letters and numbers');
   if (!['renter', 'owner'].includes(role)) bad(400, 'Choose Renter or Car Owner');
   if (!body.agree) bad(400, 'Please accept the privacy notice to create an account');
   if (db.users.some(u => u.email === email)) bad(409, 'That email is already registered');
@@ -232,7 +314,7 @@ add('POST', '/api/register', null, ({ req, body }) => {
   db.users.push(u);
   audit(u, 'user.register', 'user', u.id, role);
   save();
-  return { token: makeToken(u), user: pubUser(u) };
+  return setupResponse(u); // password is set; now set up the authenticator app
 });
 add('POST', '/api/login', null, ({ req, body }) => {
   const email = str(body.email).toLowerCase();
@@ -243,10 +325,65 @@ add('POST', '/api/login', null, ({ req, body }) => {
     audit(null, 'login.failed', 'user', null, email); save();
     bad(401, 'Wrong email or password');
   }
-  audit(u, 'login.success', 'user', u.id); save();
-  return { token: makeToken(u), user: pubUser(u) };
+  if (!u.twoFA?.enabled) return setupResponse(u); // first login: set up the authenticator app
+  if (trustedDeviceOk(u, body.deviceToken)) { // this browser was trusted in the last 30 days: skip the code
+    audit(u, 'login.trusted_device', 'user', u.id, u.email);
+    audit(u, 'login.success', 'user', u.id, u.email); save();
+    return { token: makeToken(u), user: pubUser(u), trustedDevice: true };
+  }
+  audit(u, 'login.password.ok', 'user', u.id); save(); // second step is still needed
+  return { twoFactor: 'required', challengeToken: makeShort({ uid: u.id, purpose: '2fa' }, 5) };
+});
+add('POST', '/api/login/2fa/setup', null, ({ req, body }) => {
+  const t = readShort(body.setupToken, '2fa-setup');
+  if (!t) bad(400, 'Setup expired. Log in again');
+  rateLimit(req, '2fa-setup:' + t.uid, 10, 10 * 60 * 1000);
+  const u = db.users.find(x => x.id === t.uid);
+  if (!u) bad(404, 'Account not found');
+  if (u.twoFA?.enabled) bad(409, 'Two-factor authentication is already on');
+  if (!checkTotp(t.secret, body.code)) {
+    audit(u, '2fa.setup.failed', 'user', u.id); save();
+    bad(401, 'Wrong code. Check the code in your authenticator app');
+  }
+  const codes = newRecoveryCodes();
+  u.twoFA = { enabled: true, secret: t.secret, recovery: codes.map(c => recoveryHash(c, u)), enabledAt: now() };
+  const deviceToken = trustDevice(u, req);
+  audit(u, '2fa.enabled', 'user', u.id); audit(u, 'login.success', 'user', u.id); save();
+  return { token: makeToken(u), user: pubUser(u), recoveryCodes: codes, deviceToken };
+});
+add('POST', '/api/login/2fa', null, ({ req, body }) => {
+  const t = readShort(body.challengeToken, '2fa');
+  if (!t) bad(400, 'Code expired. Log in again');
+  rateLimit(req, '2fa:' + t.uid, 10, 10 * 60 * 1000);
+  const u = db.users.find(x => x.id === t.uid);
+  if (!u || !u.twoFA?.enabled) bad(400, 'Two-factor authentication is not set up. Log in again');
+  const raw = str(body.code);
+  let ok = checkTotp(u.twoFA.secret, raw), usedRecovery = false;
+  if (!ok && raw) { // a recovery code can be used instead of the 6-digit code, one time only
+    const h = recoveryHash(raw, u), i = u.twoFA.recovery.findIndex(x => safeEqual(x, h));
+    if (i >= 0) { u.twoFA.recovery.splice(i, 1); ok = true; usedRecovery = true; }
+  }
+  if (!ok) {
+    audit(u, '2fa.failed', 'user', u.id); save();
+    bad(401, 'Wrong code. Check your authenticator app or use a recovery code');
+  }
+  audit(u, usedRecovery ? '2fa.recovery' : '2fa.success', 'user', u.id, usedRecovery ? u.twoFA.recovery.length + ' recovery codes left' : '');
+  audit(u, 'login.success', 'user', u.id);
+  const deviceToken = trustDevice(u, req); save();
+  return { token: makeToken(u), user: pubUser(u), deviceToken };
 });
 add('GET', '/api/me', ANY, ({ user }) => pubUser(user));
+/* ----- trusted browsers (skip 2FA code for 30 days) ----- */
+add('GET', '/api/devices', ANY, ({ user }) => (user.trustedDevices || [])
+  .filter(d => Date.parse(d.expiresAt) > Date.now())
+  .map(d => ({ id: d.id, label: d.label, createdAt: d.createdAt, expiresAt: d.expiresAt })));
+add('POST', '/api/devices/:id/remove', ANY, ({ user, params }) => {
+  const list = user.trustedDevices || [], d = list.find(x => x.id === params.id);
+  if (!d) bad(404, 'Browser not found');
+  user.trustedDevices = list.filter(x => x.id !== d.id);
+  audit(user, 'device.remove', 'user', user.id, d.label); save();
+  return { ok: true };
+});
 
 /* ----- driver's license and selfie verification ----- */
 add('POST', '/api/license', ['renter'], ({ user, body }) => {
@@ -542,7 +679,11 @@ add('POST', '/api/admin/drivers/:id', ['admin'], ({ user, params, body }) => {
   return decideDriver(user, d, body.decision);
 });
 add('GET', '/api/admin/audit', ['admin'], () =>
-  db.audit.slice(0, 100).map(a => ({ ...a, userName: db.users.find(u => u.id === a.userId)?.name || 'Guest' })));
+  db.audit.slice(0, 100).map(a => {
+    const id = a.details || a.entityId || '';
+    const target = a.entityType === 'user' ? (db.users.find(u => u.id === id)?.email || a.details || '') : id;
+    return { ...a, userName: db.users.find(u => u.id === a.userId)?.name || 'Guest', details: target };
+  }));
 add('GET', '/api/admin/report', ['admin'], () => {
   const by = (arr, k) => arr.reduce((m, x) => (m[x[k]] = (m[x[k]] || 0) + 1, m), {});
   const done = db.bookings.filter(b => b.status === 'completed');
@@ -609,9 +750,9 @@ function seed() {
   const d = { users: [], vehicles: [], bookings: [], locations: [], alerts: [], maintenance: [], expenses: [], reviews: [], drivers: [], audit: [] };
   const mk = (name, email, pw, role, extra = {}) => { const u = { id: uid('u'), name, email, phone: '09170000000', role, pass: hash(pw), licenseStatus: role === 'renter' ? 'verified' : 'n/a',
     privacyConsent: { version: '1.0', at: now() }, createdAt: now(), ...extra }; d.users.push(u); return u; };
-  mk('Admin RydeHaul', 'admin@rydehaul.ph', 'admin123', 'admin');
-  const owner = mk('Juan Dela Cruz (Owner)', 'owner@rydehaul.ph', 'owner123', 'owner');
-  const renter = mk('Maria Santos (Renter)', 'renter@rydehaul.ph', 'renter123', 'renter');
+  mk('Admin RydeHaul', 'admin@rydehaul.ph', 'RydeAdmin2026', 'admin');
+  const owner = mk('Juan Dela Cruz (Owner)', 'owner@rydehaul.ph', 'RydeOwner2026', 'owner');
+  const renter = mk('Maria Santos (Renter)', 'renter@rydehaul.ph', 'RydeRenter2026', 'renter');
   const veh = (name, type, plate, seats, ratePerDay, ratePerKm, mileage, lastServiceKm) =>
     ({ id: uid('v'), ownerId: owner.id, name, type, plate, seats, ratePerDay, ratePerKm, status: 'available', docsStatus: 'verified', mileage, lastServiceKm, serviceEveryKm: 5000, geofenceKm: 15, last: null, createdAt: now() });
   d.vehicles.push(veh('Toyota Hiace Van', 'Van', 'NBC 1234', 12, 3500, 18, 41200, 38000), veh('Isuzu Elf Truck', 'Truck', 'ABX 5521', 3, 4800, 25, 66800, 62500),
@@ -632,5 +773,5 @@ function seed() {
 load();
 server.listen(PORT, () => {
   console.log(`RydeHaul running at http://localhost:${PORT}`);
-  console.log('Demo logins: admin@rydehaul.ph / admin123 | owner@rydehaul.ph / owner123 | renter@rydehaul.ph / renter123');
+  console.log('Demo logins (all need a 6-digit code from an authenticator app): admin@rydehaul.ph / RydeAdmin2026 | owner@rydehaul.ph / RydeOwner2026 | renter@rydehaul.ph / RydeRenter2026');
 });

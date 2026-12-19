@@ -16,7 +16,9 @@ and the **Data Privacy Act of 2012 (RA 10173)**.
 
 | Data | Where it lives | Why it is sensitive | How it is protected now |
 |---|---|---|---|
-| Password | `users.pass` (scrypt hash) | Account takeover | Salted scrypt hash; never sent to the browser; timing-safe compare |
+| Password | `users.pass` (scrypt hash) | Account takeover | Salted scrypt hash; never sent to the browser; timing-safe compare; minimum 10 characters with letters and numbers |
+| 2FA secret | `users.twoFA.secret` in `db.json` | Makes login codes; if leaked, 2FA is bypassed | Shown once at setup; never returned by `/api/me` or `/api/admin/users`; protect `data/` like the password hashes |
+| Recovery codes | `users.twoFA.recovery` (keyed hashes) | Bypass 2FA if the phone is lost | Stored as HMAC-SHA256 hashes; shown once; each code works once and is removed after use |
 | Name, email, phone | `users` | Identity / spam | Only admin sees the full user list; profile returns own data only |
 | Driver's license / government ID photo | `uploads/<userId>_id.enc` | Identity theft, fake loans | AES-256-GCM encrypted file; admin-only route; view is written to audit log |
 | Selfie holding the ID (face) | `uploads/<userId>_selfie.enc` | Face is biometric-like personal data | Encrypted; admin-only; logged; deleted when data folder is reset |
@@ -33,17 +35,18 @@ and the **Data Privacy Act of 2012 (RA 10173)**.
 
 | Control | Before | After (now) |
 |---|---|---|
-| Password storage | scrypt hash (good) | Same, plus minimum 8 characters |
+| Password storage | scrypt hash (good) | Same, plus minimum 10 characters with letters and numbers |
+| Two-factor authentication | None | Every role (renter, owner, admin) logs in with password + 6-digit code from an authenticator app (TOTP, 30 seconds); 8 one-time recovery codes; 2FA also needed after registration. After a correct code the browser is trusted for 30 days (signed device token tied to one account); the user can remove any trusted browser in Profile; session token lasts 30 days |
 | Token secret | Hardcoded default string in `server.js` | Random secret created in `data/.secret` (or `SECRET` env var) |
 | Token signature check | Plain string compare | `timingSafeEqual` compare (no timing leak) |
-| Login / register abuse | No limit | Rate limit: 10 per email / 50 per address per 10 min (login), 10 per address per 10 min (register) → 429 |
+| Login / register abuse | No limit | Rate limit: 10 per email / 50 per address per 10 min (login), 10 per address per 10 min (register), 10 per account per 10 min for 2FA code tries → 429 |
 | Uploaded ID photo | Checked only by text prefix; saved as plain base64 in `.txt` | Checks magic bytes (real JPG/PNG/WEBP), max 2 MB, saved **encrypted** with AES-256-GCM in `.enc` |
 | Selfie with ID | Missing | Added as a second required photo for verification |
 | OR / CR of vehicles | Missing | Added; encrypted; admin verified; unverified vehicle cannot be booked |
 | Driver profile for with-driver | Missing (label only) | Driver profiles with encrypted license; owner or admin verifies; with-driver booking needs a verified driver |
 | Contract | Typed name + time only | Adds terms version + SHA-256 fingerprint (`contract.hash`) |
 | Privacy consent | Missing | Required at register; stored as `privacyConsent { version, at }` |
-| Audit trail | None | `db.audit` records register, login success/fail, ID upload/view/verify, OR/CR upload/view/verify, driver create/license view/verify, vehicle add, booking create/approve/reject/start/cancel/return; Admin has an Audit log tab |
+| Audit trail | None | `db.audit` records register, login success/fail, 2FA setup/enabled/success/failed/recovery, trusted browser login/remove (login.trusted_device, device.remove), ID upload/view/verify, OR/CR upload/view/verify, driver create/license view/verify, vehicle add, booking create/approve/reject/start/cancel/return; Admin has an Audit log tab |
 | Security headers | Only `nosniff` | Adds `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` |
 | File access | Static server already blocks `../` | Same; document names use `path.basename()`; documents are only returned through admin routes |
 | Role access | Role checks on routes | Same, plus ownership checks via `bookingsFor()` and `ownerId` |
@@ -59,7 +62,8 @@ and the **Data Privacy Act of 2012 (RA 10173)**.
 | Password guessing (brute force) | Trying many passwords on one email | `rateLimit()` returns 429 after 10 tries per email / 50 per address in 10 minutes |
 | Password theft from database | Reading `db.json` | Passwords are scrypt hashes with random salt; cannot be reversed easily |
 | Token forgery | Editing the token to become admin | Token has HMAC-SHA256 signature made with the server secret; edited token fails `userFromToken()` |
-| Session misuse after 7 days | Old token reused | Token has `exp` timestamp; expired tokens are rejected |
+| Session misuse after 30 days | Old token reused | Token has `exp` timestamp (30 days); expired tokens are rejected |
+| Stolen trusted browser | Someone uses a trusted laptop without the code | Browser trust needs a valid signed `deviceToken` (30 days) tied to one account and kept in the server user record; the user can remove any browser in Profile (audit `device.remove`) |
 | Malicious upload | Uploading a `.exe` or script renamed as `.jpg` | `readImage()` checks the file signature (magic bytes), not just the name |
 | Leaked ID photo | Stealing the `data/` folder | Photos are AES-256-GCM encrypted; without `.secret` they are unreadable |
 | Path traversal | URL like `/../server.js` | Static server normalizes and checks the path stays inside `public/`; upload names use `basename` |
@@ -89,11 +93,11 @@ const hash = (pw, salt = crypto.randomBytes(16).toString('hex')) =>
 ```js
 const sign = d => crypto.createHmac('sha256', SECRET).update(d).digest('base64url');
 const makeToken = u => {
-  const p = Buffer.from(JSON.stringify({ id: u.id, exp: Date.now() + 7 * 864e5 })).toString('base64url');
+  const p = Buffer.from(JSON.stringify({ id: u.id, exp: Date.now() + 30 * 864e5 })).toString('base64url');
   return p + '.' + sign(p);
 };
 ```
-- Payload has user id and expiry (7 days).
+- Payload has user id and expiry (30 days).
 - Signature uses the server secret. The server can verify it without storing sessions.
 - `safeEqual()` uses `timingSafeEqual`, so an attacker cannot guess the signature byte by byte from timing.
 
@@ -133,7 +137,8 @@ const FILE_KEY = crypto.scryptSync(SECRET, 'rydehaul-file-key', 32);
 - `readImage()` checks data URL pattern, base64 characters, size, and real file magic bytes.
 - `place()` checks latitude/longitude are real numbers in range.
 - `vehicleFields()` checks name, plate, and positive rates.
-- Passwords min 8 characters; register requires privacy consent.
+- Passwords min 10 characters with letters and numbers (`passwordOk()`); register requires privacy consent.
+- 2FA codes are checked with `checkTotp()` (HMAC-SHA1, 30-second step, one step before/after for clock drift); recovery codes are compared as keyed hashes and deleted after use.
 - Body text fields are trimmed; long text is cut before saving.
 
 ---
@@ -148,19 +153,19 @@ Full certification is not claimed; this mapping table shows how the system align
 | A.5.15 | Access control | Role checks (renter/owner/admin) on every API route; ownership checks on bookings and vehicles |
 | A.5.34 | Privacy and protection of PII | Privacy consent at register; only needed data collected; encrypted ID/selfie/OR/CR; admin-only access |
 | A.8.2 | Privileged access rights | Only the admin role can verify IDs/OR/CR, list users, and read the audit log |
-| A.8.5 | Secure authentication | scrypt hashing, signed expiring tokens, 8-character minimum password, login rate limit, timing-safe checks |
+| A.8.5 | Secure authentication | scrypt hashing, signed expiring tokens, 2FA (TOTP authenticator app + one-time recovery codes) for all three roles, trusted browser for 30 days with remove option in Profile, 10-character password with letters and numbers, login and 2FA rate limits, timing-safe checks |
 | A.8.7 | Protection against malware | Uploads are validated as real images with size limits; no executable content accepted |
 | A.8.12 | Data leakage prevention | Documents encrypted at rest; no document is served by the static file server; error messages hide internals |
 | A.8.13 | Information backup | Prototype: copy the `data/` folder (including `.secret`). Recommendation for production: scheduled MySQL backup + encrypted backup storage |
-| A.8.15 | Logging | Audit log for login, ID/OR-CR/driver-license views and decisions, booking changes, returns |
+| A.8.15 | Logging | Audit log for login, 2FA setup/success/failure/recovery, ID/OR-CR/driver-license views and decisions, booking changes, returns |
 | A.8.24 | Use of cryptography | scrypt passwords, HMAC-SHA256 tokens, AES-256-GCM files, SHA-256 contract fingerprint |
-| A.8.25 | Secure development life cycle | Simple plan-do-check: requirements → code → `npm test` 40 checks → review |
+| A.8.25 | Secure development life cycle | Simple plan-do-check: requirements → code → `npm test` 53 checks → review |
 | A.8.26 | Application security requirements | Verification before booking, payment method whitelist, deposit cap, double-booking block |
 | A.8.28 | Secure coding | Input validation, output escaping (`esc()`), path traversal guard, no secrets in code, generic server errors |
 
 Controls we do **not** fully implement:
 - Full ISMS documents (policies, risk register, internal audit) — outside the prototype scope.
-- Automatic encrypted backups, intrusion detection, 2FA, external security audit.
+- Automatic encrypted backups, intrusion detection, external security audit, hardware security keys or passkeys.
 - HTTPS in local demo (needed in real deployment; use the hosting provider's certificate).
 
 ---
@@ -188,7 +193,7 @@ and gives a sample item to rate the system on a 1–5 scale.
 
 | Characteristic | How RydeHaul meets it | Sample evaluation item |
 |---|---|---|
-| Functional suitability | Booking, quote, contract, GPS, geofence, verification, drivers, return, reports all work and are tested (40 checks) | "The system performs the rental functions it promises." |
+| Functional suitability | Booking, quote, contract, GPS, geofence, verification, drivers, return, reports all work and are tested (53 checks) | "The system performs the rental functions it promises." |
 | Performance efficiency | Node.js built-ins; small JSON data; 5-second map polling; photos resized before upload | "The screens respond quickly during the demo." |
 | Compatibility | Runs in any modern browser on phone or PC; installable PWA; uses standard Web APIs | "The system works on different phones and browsers." |
 | Usability | Bottom tabs, big buttons, custom pickers, clear status chips, plain error messages | "A first-time user can book a vehicle easily." |
@@ -207,7 +212,7 @@ and gives a sample item to rate the system on a 1–5 scale.
    store the key in a secret manager or environment variable, not in the project folder.
 3. **Rate limit is in memory.** It resets when the server restarts. Production should use a shared store
    (for example Redis) or the web server's limit.
-4. **No 2FA** for admin accounts yet. Add one-time codes for admins in production.
+4. **2FA is TOTP in an authenticator app.** There is no SMS or email code, no hardware security key or passkey, and no self-service password reset yet. The 2FA secret is stored in `db.json`, so protect the whole `data/` folder (in production, encrypt it with a key in a secret manager).
 5. **JSON file database** is single-process and not for many users. Use MySQL (`database/schema.sql`) for production.
 6. **Admin can see all IDs by design.** To reduce risk, add "view only while pending" and auto-delete
    documents after verification, plus retention policy in section 6.

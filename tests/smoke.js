@@ -2,8 +2,18 @@
 // Starts the server on a temporary database and walks through the whole rental flow.
 const { spawn } = require('child_process');
 const assert = require('assert');
-const os = require('os'), fs = require('fs'), path = require('path');
+const os = require('os'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = 3099, BASE = `http://localhost:${PORT}/api`;
+const PW = { renter: 'RydeRenter2026', owner: 'RydeOwner2026', admin: 'RydeAdmin2026' };
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function totp(secret) { // same TOTP check an authenticator app does
+  let bits = 0, val = 0; const out = [];
+  for (const c of secret.toUpperCase().replace(/[^A-Z2-7]/g, '')) { val = (val << 5) | B32.indexOf(c); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  const msg = Buffer.alloc(8), step = Math.floor(Date.now() / 30000);
+  msg.writeUInt32BE(Math.floor(step / 2 ** 32), 0); msg.writeUInt32BE(step >>> 0, 4);
+  const h = crypto.createHmac('sha1', Buffer.from(out)).update(msg).digest(), o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rydehaul-'));
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: dir }, stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -15,10 +25,45 @@ const ok = (name) => console.log('  ok  ' + name);
 (async () => {
   try {
     await sleep(800);
-    const login = async e => (await call('POST', '/login', { email: e + '@rydehaul.ph', password: e + '123' })).data;
-    const R = await login('renter'), O = await login('owner'), A = await login('admin');
-    assert(R.token && O.token && A.token); ok('logins for renter, owner, admin');
+    const secrets = {};
+    const wrongCode = s => totp(s) === '111111' ? '222222' : '111111';
+    // First login: password, then set up the authenticator app, then get the session token.
+    const openAccount = async (email, password) => {
+      const r = await call('POST', '/login', { email, password });
+      assert.strictEqual(r.status, 200); assert(r.data.twoFactor === 'setup' && !r.data.token, 'password alone must not log in');
+      secrets[email] = r.data.secret;
+      assert.strictEqual((await call('POST', '/login/2fa/setup', { setupToken: r.data.setupToken, code: wrongCode(r.data.secret) })).status, 401);
+      const done = await call('POST', '/login/2fa/setup', { setupToken: r.data.setupToken, code: totp(r.data.secret) });
+      assert.strictEqual(done.status, 200); assert(done.data.token && done.data.recoveryCodes.length === 8);
+      return done.data;
+    };
+    const login2fa = async (email, password, code = totp(secrets[email])) => {
+      const r = await call('POST', '/login', { email, password });
+      assert.strictEqual(r.status, 200); assert(r.data.twoFactor === 'required' && !r.data.token && r.data.challengeToken);
+      return (await call('POST', '/login/2fa', { challengeToken: r.data.challengeToken, code })).data;
+    };
+    const R = await openAccount('renter@rydehaul.ph', PW.renter);
+    ok('first login: only 2FA setup is returned, wrong setup code rejected, 8 recovery codes given');
+    const O = await openAccount('owner@rydehaul.ph', PW.owner);
+    const A = await openAccount('admin@rydehaul.ph', PW.admin);
+    assert(R.token && O.token && A.token); ok('logins for renter, owner, admin with 2FA enabled');
     assert.strictEqual((await call('POST', '/login', { email: 'renter@rydehaul.ph', password: 'bad' })).status, 401); ok('wrong password rejected');
+    const challenge = (await call('POST', '/login', { email: 'renter@rydehaul.ph', password: PW.renter })).data;
+    assert.strictEqual((await call('POST', '/login/2fa', { challengeToken: challenge.challengeToken, code: wrongCode(secrets['renter@rydehaul.ph']) })).status, 401); ok('wrong 2FA code rejected');
+    const second = await login2fa('renter@rydehaul.ph', PW.renter); assert(second.token); ok('second login needs the 6-digit code');
+    const rec = await login2fa('renter@rydehaul.ph', PW.renter, R.recoveryCodes[0]); assert(rec.token); ok('recovery code logs in');
+    const reuse = await login2fa('renter@rydehaul.ph', PW.renter, R.recoveryCodes[0]); assert(!reuse.token && reuse.error); ok('recovery code works only once');
+    const meR = (await call('GET', '/me', null, R.token)).data;
+    assert(meR.twoFactorEnabled === true && !JSON.stringify(meR).includes(secrets['renter@rydehaul.ph'])); ok('profile shows 2FA on and never exposes the secret');
+    const fast = await call('POST', '/login', { email: 'renter@rydehaul.ph', password: PW.renter, deviceToken: R.deviceToken });
+    assert.strictEqual(fast.status, 200); assert(fast.data.token && fast.data.trustedDevice && !fast.data.twoFactor); ok('trusted browser skips the 2FA code for 30 days');
+    const devs = (await call('GET', '/devices', null, fast.data.token)).data;
+    assert(devs.length >= 1 && devs.every(d => Date.parse(d.expiresAt) - Date.now() > 29 * 864e5)); ok('trusted browsers listed with a 30-day expiry');
+    const notMe = await call('POST', '/login', { email: 'owner@rydehaul.ph', password: PW.owner, deviceToken: R.deviceToken });
+    assert(notMe.data.twoFactor === 'required' && !notMe.data.token); ok('device token is bound to one account');
+    await call('POST', `/devices/${devs[0].id}/remove`, {}, fast.data.token);
+    const afterRemove = await call('POST', '/login', { email: 'renter@rydehaul.ph', password: PW.renter, deviceToken: R.deviceToken });
+    assert(afterRemove.data.twoFactor === 'required' && !afterRemove.data.token); ok('removed browser needs the 2FA code again');
     assert.strictEqual((await call('GET', '/admin/users', null, R.token)).status, 403); ok('renter blocked from admin API');
     const vs = (await call('GET', '/vehicles', null, R.token)).data; assert.strictEqual(vs.length, 4); ok('vehicle list');
     const v = vs[0], manila = { label: 'Manila', lat: 14.5995, lng: 120.9842 }, baguio = { label: 'Baguio', lat: 16.4023, lng: 120.596 };
@@ -45,9 +90,14 @@ const ok = (name) => console.log('  ok  ' + name);
 
     // New renter: privacy consent, ID + selfie, admin check
     const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBD';
-    assert.strictEqual((await call('POST', '/register', { name: 'No Consent', email: 'noconsent@x.ph', password: 'secret12', role: 'renter' })).status, 400); ok('registration needs privacy consent');
-    const n = (await call('POST', '/register', { name: 'New Renter', email: 'new@x.ph', password: 'secret12', role: 'renter', agree: true })).data;
-    assert(n.token && n.user.privacyConsent); ok('new renter registered with consent');
+    assert.strictEqual((await call('POST', '/register', { name: 'Weak One', email: 'weak@x.ph', password: 'secret12', role: 'renter', agree: true })).status, 400); ok('short password rejected');
+    assert.strictEqual((await call('POST', '/register', { name: 'Weak Two', email: 'weak@x.ph', password: 'abcdefghij', role: 'renter', agree: true })).status, 400);
+    assert.strictEqual((await call('POST', '/register', { name: 'Weak Three', email: 'weak@x.ph', password: '1234567890', role: 'renter', agree: true })).status, 400); ok('password needs letters and numbers');
+    assert.strictEqual((await call('POST', '/register', { name: 'No Consent', email: 'noconsent@x.ph', password: 'StrongPass123', role: 'renter' })).status, 400); ok('registration needs privacy consent');
+    const reg = await call('POST', '/register', { name: 'New Renter', email: 'new@x.ph', password: 'StrongPass123', role: 'renter', agree: true });
+    assert.strictEqual(reg.status, 200); assert(reg.data.twoFactor === 'setup' && !reg.data.token); ok('registration asks for 2FA setup before login');
+    const n = (await call('POST', '/login/2fa/setup', { setupToken: reg.data.setupToken, code: totp(reg.data.secret) })).data;
+    assert(n.token && n.user.privacyConsent && n.user.twoFactorEnabled); ok('new renter registered with consent and 2FA');
     assert.strictEqual((await call('POST', '/bookings', body, n.token)).status, 403); ok('unverified renter cannot book');
     assert.strictEqual((await call('POST', '/license', { image: img }, n.token)).status, 400); ok('ID upload needs the selfie too');
     await call('POST', '/license', { image: img, selfie: img }, n.token);
@@ -91,6 +141,7 @@ const ok = (name) => console.log('  ok  ' + name);
     // Audit trail
     const log = (await call('GET', '/admin/audit', null, A.token)).data;
     assert(log.some(a => a.action === 'license.view') && log.some(a => a.action === 'booking.create')); ok('audit log records sensitive actions');
+    assert(log.some(a => a.action === '2fa.enabled') && log.some(a => a.action === '2fa.success') && log.some(a => a.action === '2fa.failed') && log.some(a => a.action === '2fa.recovery')); ok('audit log records 2FA setup, success, failure, and recovery');
     console.log('\nAll checks passed.');
   } catch (e) { console.error('\nFAILED:', e.message); process.exitCode = 1; }
   finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }

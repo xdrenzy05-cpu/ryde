@@ -10,7 +10,7 @@ Zero dependencies: you only need **Node.js 18 or newer** (nodejs.org).
 1. Unzip the folder and open it in VS Code (File > Open Folder).
 2. Open the terminal (Ctrl + `) and run:  `npm start`
 3. Open http://localhost:3000 in your browser.
-4. Test: `npm test` (runs 40 automatic checks of the whole rental flow).
+4. Test: `npm test` (runs 53 automatic checks of the whole rental flow, including 2FA and the password rule).
 
 Data is saved in `data/db.json`. Uploaded photos (ID, selfie, OR, CR) are saved encrypted in `data/uploads/`.
 Delete the `data` folder to reset to the demo data. On the first run the server also creates `data/.secret`
@@ -19,9 +19,15 @@ Delete the `data` folder to reset to the demo data. On the first run the server 
 ## Demo accounts
 | Role | Email | Password |
 |---|---|---|
-| Renter | renter@rydehaul.ph | renter123 |
-| Car owner | owner@rydehaul.ph | owner123 |
-| Super admin | admin@rydehaul.ph | admin123 |
+| Renter | renter@rydehaul.ph | RydeRenter2026 |
+| Car owner | owner@rydehaul.ph | RydeOwner2026 |
+| Super admin | admin@rydehaul.ph | RydeAdmin2026 |
+
+**Two-factor authentication (2FA):** every role needs a password **and** a 6-digit code from an authenticator app
+(Google Authenticator, Microsoft Authenticator, etc.). On the first login, the screen shows a setup key. Type it in the app,
+then type the 6-digit code. The app then shows 8 one-time recovery codes. Save them. After a correct code, this browser
+is trusted for 30 days, so later logins on the same browser need only the password. If you delete the `data` folder,
+the 2FA setup is deleted too, so set it up again.
 
 ## Try it on a phone
 Phone and PC must be on the same Wi-Fi. Find the PC's IPv4 address (`ipconfig`) and open `http://<that-address>:3000` on the phone.
@@ -34,6 +40,8 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - **Geofence** = the vehicle's distance from the pick-up to drop-off route; farther than its safe zone (default 15 km) raises an alert.
 - **Double booking** is blocked when dates overlap for the same vehicle.
 - **Verification** = only admin-verified renters can book, and only admin-verified vehicles (OR/CR) can be booked.
+- **Password rule** = at least 10 characters, with at least one letter and one number.
+- **2FA** = every role logs in with a password plus a 6-digit code from an authenticator app (TOTP, 30 seconds, one step before/after allowed). Each account gets 8 one-time recovery codes. After a correct code, the server trusts that browser for 30 days (signed device token). The login session also lasts 30 days. Profile lists the trusted browsers, and any of them can be removed. 2FA events are in the audit log.
 - **Self-drive vs With driver** = both need a verified renter. A **With driver** booking also needs a verified driver profile of that vehicle's owner. The owner or an admin can verify the driver license.
 - **Contract** = the typed name, date, terms version, driver (if any), and a SHA-256 fingerprint are saved with each booking.
 
@@ -53,5 +61,7 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - Android-native app is not included: this is a mobile-first web app you can add to the home screen.
 - Maps need internet (OpenStreetMap tiles). Routes are straight lines, not turn-by-turn.
 - A JSON file is the database, which is fine for a prototype; the MySQL design is in `database/schema.sql`.
+- There is no password reset or change-password screen yet.
+- 2FA uses an authenticator app. There is no SMS or email code yet.
 - Places are limited to Luzon presets (no ferry routes yet).
 - A driver profile belongs to one owner. If one driver works for two owners, each owner adds a separate profile. Drivers cannot log in yet.
