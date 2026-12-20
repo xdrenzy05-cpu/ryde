@@ -27,10 +27,13 @@ n = len(lines)
 
 
 def fig_html(src, alt):
-    # Figure 4 gets its own page, full width, so the text stays readable
-    brk = " page-break-before:always;" if "Level 1" in alt else ""
-    return ("<p class='fig' style='%s'><img src='%s' width='950'/></p>"
-            "<p class='cap' style='text-align:center; margin-top:2pt'><i>%s</i></p>") % (brk, src, alt)
+    # Figure 4 gets its own page; a bit narrower than Figure 3 so the picture and
+    # its caption fit on one page (no caption pushed alone to the next page)
+    level1 = "Level 1" in alt
+    brk = " page-break-before:always;" if level1 else ""
+    w = 880 if level1 else 950
+    return ("<p class='fig' style='%s'><img src='%s' width='%d'/></p>"
+            "<p class='cap' style='text-align:center; margin-top:2pt'><i>%s</i></p>") % (brk, src, w, alt)
 
 
 def fig_img(name, alt):
