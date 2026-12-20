@@ -69,7 +69,7 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - `docs/01-SYSTEM-GUIDE.md`: all flows, code, and API explained in simple words
 - `docs/02-DATABASE-ERD.md`: improved ERD, data dictionary, normalization
 - `docs/03-SECURITY-ISO.md`: sensitive data, security controls, ISO 27001 / ISO 25010, Data Privacy Act
-- `docs/dfd/04-DFD.md`: current Data Flow Diagram (Context + Level 1, with 2FA), kept separate from the research paper; pictures in `docs/dfd/figures/` (rebuild with `python build-dfd.py` from `docs/dfd/`)
+- `docs/dfd/04-DFD.md`: current Data Flow Diagram (Context + Level 1, with 2FA and OpenStreetMap place search), kept separate from the research paper; pictures in `docs/dfd/figures/` (rebuild with `python build-dfd.py` from `docs/dfd/`)
 - `data/`: created on first run (database, encrypted uploads, server secret)
 
 ## Limitations

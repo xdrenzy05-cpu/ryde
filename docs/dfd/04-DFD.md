@@ -19,8 +19,11 @@ Use the SVG in Word if you can, because it stays sharp when you zoom.
 ## 1. Context Diagram (Figure 3)
 
 Figure 3 shows the Context Diagram of RydeHaul. The whole system is drawn as one process (0). It shows the
-four external entities that use the system or send data to it: the Renter, the Car Owner, the Admin, and the
-Authenticator App. The Authenticator App is an outside app such as Google Authenticator. RydeHaul sends it the
+five external entities that use the system or send data to it: the Renter, the Car Owner, the Admin, the
+Authenticator App, and OpenStreetMap. OpenStreetMap is a free map service. When a renter types a pick-up or
+drop-off place, the server asks OpenStreetMap for matching places in the Philippines, and OpenStreetMap sends
+back the place name, address, and coordinates. Only a logged-in user can search, and the server does the
+search for the browser. The Authenticator App is an outside app such as Google Authenticator. RydeHaul sends it the
 setup key (as a link or a typed key), and the app sends back a 6-digit code that the user types at login.
 Every Renter, Car Owner, and Admin logs in with a password and a 6-digit code, or one recovery code. After a
 correct code, the system sends back a trusted-browser token, so the same browser needs only the password for
@@ -33,6 +36,7 @@ flowchart LR
     O["Car Owner"]
     A["Admin"]
     AA["Authenticator App"]
+    OSM["OpenStreetMap"]
     S(("0<br/>RydeHaul System"))
 
     R -->|"account details, privacy consent,<br/>login: password + 6-digit code or recovery code<br/>ID photo + selfie<br/>booking request, driver choice<br/>typed contract name, payment method<br/>GPS location, review"| S
@@ -46,14 +50,20 @@ flowchart LR
 
     S -->|"setup key / otpauth link"| AA
     AA -->|"6-digit code (typed by the user)"| S
+
+    S -->|"place search query<br/>(pick-up or drop-off text)"| OSM
+    OSM -->|"matching places<br/>(name, address, coordinates)"| S
 ```
 
-**External entities (4):** Renter, Car Owner, Admin, Authenticator App.
+**External entities (5):** Renter, Car Owner, Admin, Authenticator App, OpenStreetMap.
 **Data stores:** none in a Context Diagram (this is correct; data stores start at Level 1).
 
 > Note: the Authenticator App never talks to the RydeHaul server directly. The setup key goes to the app because
 > the user types or opens it there, and the 6-digit code comes back because the user types it on the login screen.
 > In the diagram, the arrows still show the direction of the data.
+>
+> Note: the browser never talks to OpenStreetMap directly. The web app calls `GET /api/places` on the RydeHaul
+> server, and the server sends the search text to OpenStreetMap and returns the matching places.
 
 ---
 
@@ -65,9 +75,11 @@ Entity Relationship Diagram (see `docs/02-DATABASE-ERD.md`). Process 1.0 Manage 
 Two-Factor Authentication covers the full 2FA flow: the user enters the password, the first login shows a setup
 key for the authenticator app, the system checks the 6-digit code, gives 8 recovery codes, and issues a
 trusted-browser token for 30 days. The 2FA secret, the recovery codes, and the trusted browsers are saved with
-the account in D1 USERS. The app itself is an external entity outside the system. For example, process 5.0
-Manage Bookings, Contract and Payment reads the vehicle rate from D4 VEHICLES and the renter's verification
-status from D2 RENTER_VERIFICATIONS, and then saves the new booking in D6 BOOKINGS.
+the account in D1 USERS. The app itself is an external entity outside the system. Process 5.0 Manage Bookings,
+Contract and Payment also asks OpenStreetMap for places when the renter searches a pick-up or drop-off place;
+OpenStreetMap is the fifth external entity and is drawn only near process 5.0. For example, process 5.0 reads
+the vehicle rate from D4 VEHICLES and the renter's verification status from D2 RENTER_VERIFICATIONS, and then
+saves the new booking in D6 BOOKINGS.
 
 **How to read the drawing:**
 - Rectangles on the left are the external entities. An entity is drawn again near each process it talks to so
@@ -88,7 +100,7 @@ status from D2 RENTER_VERIFICATIONS, and then saves the new booking in D6 BOOKIN
 | **2.0 Verify Renter Identity** | Saves the ID photo and selfie; admin verifies or rejects | from Renter: ID photo + selfie; from Admin: verify / reject ID | to Renter: ID verification status; to 5.0: verified renter | reads/writes D2 RENTER_VERIFICATIONS |
 | **3.0 Manage Vehicles and OR/CR** | Owner adds/edits a vehicle; owner uploads OR and CR; admin verifies or rejects | from Car Owner: vehicle details, OR/CR photos; from Admin: verify / reject OR and CR | to Car Owner: OR/CR status; to 5.0: rate and OR/CR status | reads/writes D4 VEHICLES, D5 VEHICLE_DOCUMENTS |
 | **4.0 Manage Drivers and Licenses** | Owner adds a driver profile and license; owner or admin verifies or rejects the license | from Car Owner: driver details + license photo, verify / reject license; from Admin: verify / reject license | to Car Owner: driver list and status; to 5.0: verified drivers | reads/writes D3 DRIVERS |
-| **5.0 Manage Bookings, Contract and Payment** | Shows the guided book screen (Step 1 Trip, Step 2 Dates, Step 3 Contract, Step 4 Confirm) and asks for a final confirmation before sending; computes the price, blocks double booking, checks that the renter, vehicle, and driver are verified, saves the booking, contract, and payment record; owner approves, rejects, or starts | from Renter: booking request, dates, route, driver choice, cancel, typed name, payment method; from Car Owner: approve / reject / start; from D2, D3, D4: verification, driver, rate | to Renter: quote, booking status, contract summary, payment record; to Car Owner: booking request | reads D2, D3, D4; reads/writes D6 BOOKINGS; writes D7 CONTRACTS, D8 PAYMENTS |
+| **5.0 Manage Bookings, Contract and Payment** | Shows the guided book screen (Step 1 Trip, Step 2 Dates, Step 3 Contract, Step 4 Confirm) and asks for a final confirmation before sending; computes the price, blocks double booking, checks that the renter, vehicle, and driver are verified, searches pick-up and drop-off places through OpenStreetMap; saves the booking, contract, and payment record; owner approves, rejects, or starts | from Renter: booking request, dates, route (place label, latitude, longitude), driver choice, cancel, typed name, payment method; from Car Owner: approve / reject / start; from D2, D3, D4: verification, driver, rate; from OpenStreetMap: matching places (name, address, coordinates) | to Renter: quote, booking status, contract summary, payment record; to Car Owner: booking request; to OpenStreetMap: place search query (pick-up or drop-off text) | reads D2, D3, D4; reads/writes D6 BOOKINGS; writes D7 CONTRACTS, D8 PAYMENTS |
 | **6.0 Track Trip and Geofence Alerts** | Saves GPS points while the booking is active; checks the distance from the route; raises an alert | from Renter: GPS location points; from D4: vehicle and safe zone; from D6: active booking | to Renter: live trip map and ETA; to Car Owner: live map, ETA, off-route alert | reads D4, D6; writes D10 LOCATIONS; reads/writes D11 ALERTS |
 | **7.0 Inspect Return, Maintenance and Reports** | Saves the return inspection, refunds the deposit minus damage, completes the booking, updates the vehicle, logs service and expenses, computes reports | from Car Owner: return inspection, service log, expense; from D6: completed trips; from D8: payments; from D9: damage charges; from D11: alerts | to Car Owner: refund, revenue, expense, rental reports; to Renter: rental completed | reads D8, D11; reads/writes D9 INSPECTIONS, D12 MAINTENANCE_LOGS, D13 EXPENSES; writes D4, D6 |
 | **8.0 Manage Reviews** | Saves one review from each side after a completed booking | from Renter and Car Owner: review; from D6: completed booking | to Renter and Car Owner: ratings on profiles | reads D6; writes D14 REVIEWS |
@@ -132,14 +144,29 @@ these become extra columns or a small child table of `users` (the ERD has 15 ent
    is needed.
 6. In Profile, the user sees the trusted browsers and can remove one. The session token also lasts 30 days.
 
-### 2.4 Guided booking flow and display settings (no new data flow)
+### 2.4 Guided booking, place search, favorites, and the Menu
 
-- **Guided booking (process 5.0):** the Book screen now has four short steps with a progress bar:
+- **Guided booking (process 5.0):** the Book screen has four short steps with a progress bar:
   1 Trip, 2 Dates, 3 Contract, 4 Confirm. Each Next button checks the inputs and shows a simple message if
   something is missing. Before the booking is saved, a "Confirm booking?" dialog shows the summary and the
-  typed name. The data sent to the server is the same as before, so the DFD arrows and data stores do not change.
-- **Display settings (Dark mode) and favorite places:** these are saved only in the browser (`localStorage`, keys
-  `rh_a11y` and `rh_fav_places`). They are not sent to the server, so they are not a data flow and need no data store.
+  typed name. This part adds no new flow.
+- **Place search (process 5.0, new flows with OpenStreetMap):** the pick-up and drop-off boxes have a search
+  field. When the renter types at least 3 letters, the browser calls `GET /api/places?q=...` on the server.
+  The server sends the text to OpenStreetMap (Nominatim), limited to the Philippines, and gets up to 5 places.
+  The server makes a short label (up to 120 characters, like "Name - street, city") and sends the places back
+  to the browser. The renter picks one place, and its label, latitude, and longitude go with the booking
+  request into process 5.0 and are saved in D6 BOOKINGS. Only a logged-in user can search (any role), up to 30
+  searches per minute per user, and the server keeps a small cache of recent searches in memory. In Figure 3
+  and Figure 4, **OpenStreetMap** is the fifth external entity and connects only to process 5.0. No data store
+  changes.
+- **Favorite places:** saved only in the browser (`localStorage`, key `rh_fav_places`), one list per account
+  email, up to 8 places, newest first. A picked place can be saved with **Add to favorites** and used again
+  from a chip under the search box. Favorites are not sent to the server, so they are not a data flow and need
+  no data store.
+- **Menu and Dark mode:** the top bar has a **Menu** button. It opens one dialog with **Dark mode**,
+  **About the app**, **Customer service**, and **Log out** (with a "Log out?" confirmation first). Dark mode is
+  saved only in the browser (`localStorage`, key `rh_a11y`). The other Menu items only show text or call the
+  normal log out, so the Menu adds no data flow and no data store.
 
 ### 2.5 Backup and restore of data stores and documents (no new data flow)
 
@@ -164,10 +191,11 @@ Backup happens inside the system. No process, no data store, and no arrow change
 
 | Item | Old DFD | Current DFD (this document) |
 |---|---|---|
-| Context Diagram (Figure 3) | 3 external entities: Renter, Car Owner, Admin | 4 external entities: Renter, Car Owner, Admin, **Authenticator App** |
+| Context Diagram (Figure 3) | 3 external entities: Renter, Car Owner, Admin | 5 external entities: Renter, Car Owner, Admin, **Authenticator App**, **OpenStreetMap** |
 | Login data flow | "login" | "login: password + 6-digit code or recovery code", plus **setup key + 8 recovery codes** going back to the user |
 | Level 1 process 1.0 | "1.0 Manage Accounts and Login" | "**1.0 Manage Accounts, Login and Two-Factor Authentication**" (adds 2FA setup, code check, recovery codes, trusted browser) |
-| Level 1 process 5.0 | Booking form | Guided 4-step booking flow with final confirmation dialog; same data flows |
+| Level 1 process 5.0 | Booking form | Guided 4-step booking flow with final confirmation dialog, plus pick-up/drop-off **place search** through OpenStreetMap (`GET /api/places`); the picked place (label, latitude, longitude) is saved with the booking in D6 BOOKINGS |
+| Favorites, Dark mode, and Menu | - | Favorite places and Dark mode are saved only in the browser (`localStorage`: `rh_fav_places`, `rh_a11y`), so they are not data flows and need no data store. Dark mode is now inside the **Menu** on the top bar, with **About the app**, **Customer service**, and **Log out** (asks for confirmation first) |
 | Level 1 data stores | D1 to D15 | Still D1 to D15. 2FA data is saved inside **D1 USERS**. No new table, so the ERD still matches. |
 | Level 1 drawing | Tables only (no picture) | Full picture: `figures/Figure-4-DFD-Level-1.png/.svg` (plus the same tables in section 2) |
 | Backup of data stores and documents | One copy of each file | Each data store file and each uploaded document keeps 3 rotated backup copies inside the system; the newest valid copy is restored automatically when a file is corrupted or missing (no new process, no new store) |
@@ -178,7 +206,8 @@ The ERD does **not** change. It still has 15 entities, which match the 15 data s
 ### When copying into the research paper
 
 1. **Figure 3:** replace the picture with `docs/dfd/figures/Figure-3-Context-Diagram.png` (or `.svg`), and use
-   the paragraph in section 1. Say "four external entities" (Renter, Car Owner, Admin, Authenticator App).
+   the paragraph in section 1. Say "five external entities" (Renter, Car Owner, Admin, Authenticator App,
+   OpenStreetMap).
 2. **Figure 4:** insert `docs/dfd/figures/Figure-4-DFD-Level-1.png` (or `.svg`) and use the paragraph in
    section 2. Say "nine processes and fifteen data stores (still 15, the same as the ERD)".
 3. **Process 1.0 name:** "Manage Accounts, Login and Two-Factor Authentication".
@@ -187,9 +216,15 @@ The ERD does **not** change. It still has 15 entities, which match the 15 data s
 5. **Defense script (DFD part):** "The single process is expanded into nine processes and fifteen data stores.
    Process 1.0 now includes two-factor authentication: a 6-digit code from an authenticator app, recovery codes,
    and a trusted browser for 30 days. The 2FA data is kept inside D1 USERS, so the 15 data stores still match
-   the 15 ERD tables."
+   the 15 ERD tables. Process 5.0 also asks OpenStreetMap for pick-up and drop-off places, so OpenStreetMap is
+   the fifth external entity. Favorite places and Dark mode are saved in the browser only, so they are not
+   data flows."
 6. **Table of Figures:** Figure 3 Context Diagram, Figure 4 DFD Level 1, Figure 5 ERD.
-7. **Backup (if the panel asks "what if the database or the documents get corrupted?"):** "Backup is inside the
+7. **Place search and Menu (if the panel asks):** "The pick-up and drop-off search uses OpenStreetMap, a free
+   map service. The server sends the search text to OpenStreetMap and returns matching places in the Philippines.
+   The renter picks one place, and its name and coordinates are saved with the booking. Favorites and Dark mode
+   stay in the browser, so they are not data flows. Dark mode is inside the new Menu on the top bar."
+8. **Backup (if the panel asks "what if the database or the documents get corrupted?"):** "Backup is inside the
    system, so the DFD does not change. Every save keeps 3 previous copies of the database (D1 to D15 are stored
    in one file, `db.json`), and every uploaded document (OR, CR, license, ID, selfie) keeps 3 previous copies
    too. When a file is corrupted or missing, the server restores the newest valid copy. `npm run backup` copies

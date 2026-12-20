@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="1000" viewBox="0 0 1450 1000">
-<rect x="0" y="0" width="1450" height="1000" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="1076" viewBox="0 0 1450 1076">
+<rect x="0" y="0" width="1450" height="1076" fill="#ffffff"/>
 <rect x="425" y="49.0" width="350" height="120" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
 <text x="600.0" y="94.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">1.0 Manage Accounts,</text>
 <text x="600.0" y="117.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Login and Two-Factor</text>
@@ -12,19 +12,19 @@
 <rect x="425" y="443.0" width="350" height="64" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
 <text x="600.0" y="471.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">4.0 Manage Drivers</text>
 <text x="600.0" y="494.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">and Licenses</text>
-<rect x="425" y="535.0" width="350" height="88" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
-<text x="600.0" y="575.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">5.0 Manage Bookings,</text>
-<text x="600.0" y="598.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Contract and Payment</text>
-<rect x="425" y="639.0" width="350" height="88" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
-<text x="600.0" y="679.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">6.0 Track Trip and</text>
-<text x="600.0" y="702.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Geofence Alerts</text>
-<rect x="425" y="729.0" width="350" height="70" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
-<text x="600.0" y="760.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">7.0 Inspect Return,</text>
-<text x="600.0" y="783.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Maintenance and Reports</text>
-<rect x="425" y="809.0" width="350" height="64" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
-<text x="600.0" y="848.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">8.0 Manage Reviews</text>
-<rect x="425" y="886.0" width="350" height="64" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
-<text x="600.0" y="925.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">9.0 Log Audits</text>
+<rect x="425" y="562.0" width="350" height="88" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="600.0" y="602.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">5.0 Manage Bookings,</text>
+<text x="600.0" y="625.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Contract and Payment</text>
+<rect x="425" y="693.0" width="350" height="88" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="600.0" y="733.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">6.0 Track Trip and</text>
+<text x="600.0" y="756.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Geofence Alerts</text>
+<rect x="425" y="783.0" width="350" height="70" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="600.0" y="814.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">7.0 Inspect Return,</text>
+<text x="600.0" y="837.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">Maintenance and Reports</text>
+<rect x="425" y="863.0" width="350" height="64" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="600.0" y="902.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">8.0 Manage Reviews</text>
+<rect x="425" y="940.0" width="350" height="64" rx="14" fill="#DCE6F5" stroke="#2F5597" stroke-width="2"/>
+<text x="600.0" y="979.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#111111" text-anchor="middle">9.0 Log Audits</text>
 <rect x="8" y="14.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
 <text x="98.0" y="34.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Authenticator App</text>
 <polyline points="188,21.0 425,21.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
@@ -112,48 +112,56 @@
 <polyline points="425,613.0 188,613.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="188.0,613.0 199.8,607.5 199.8,618.5" fill="#444444"/>
 <text x="196.0" y="628.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">booking request</text>
-<rect x="8" y="642.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
-<text x="98.0" y="662.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Renter</text>
-<polyline points="188,649.0 425,649.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="425.0,649.0 413.2,654.5 413.2,643.5" fill="#444444"/>
-<text x="196.0" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">GPS location points</text>
-<polyline points="425,663.0 188,663.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="188.0,663.0 199.8,657.5 199.8,668.5" fill="#444444"/>
-<text x="196.0" y="678.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">trip map, ETA</text>
+<rect x="8" y="646.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="98.0" y="666.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">OpenStreetMap</text>
+<polyline points="188,653.0 425,653.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="425.0,653.0 413.2,658.5 413.2,647.5" fill="#444444"/>
+<text x="196.0" y="650.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">matching places</text>
+<polyline points="425,667.0 188,667.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,667.0 199.8,661.5 199.8,672.5" fill="#444444"/>
+<text x="196.0" y="682.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">place search query</text>
 <rect x="8" y="696.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
-<text x="98.0" y="716.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
-<polyline points="425,710.0 188,710.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="188.0,710.0 199.8,704.5 199.8,715.5" fill="#444444"/>
-<text x="196.0" y="704.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">live map, alerts</text>
+<text x="98.0" y="716.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Renter</text>
+<polyline points="188,703.0 425,703.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="425.0,703.0 413.2,708.5 413.2,697.5" fill="#444444"/>
+<text x="196.0" y="700.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">GPS location points</text>
+<polyline points="425,717.0 188,717.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,717.0 199.8,711.5 199.8,722.5" fill="#444444"/>
+<text x="196.0" y="732.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">trip map, ETA</text>
 <rect x="8" y="750.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
 <text x="98.0" y="770.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
-<polyline points="188,757.0 425,757.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="425.0,757.0 413.2,762.5 413.2,751.5" fill="#444444"/>
-<text x="196.0" y="754.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">inspection + expenses</text>
-<polyline points="425,771.0 188,771.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="188.0,771.0 199.8,765.5 199.8,776.5" fill="#444444"/>
-<text x="196.0" y="786.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">refund, reports</text>
-<rect x="8" y="800.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
-<text x="98.0" y="820.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Renter</text>
-<polyline points="188,807.0 425,807.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="425.0,807.0 413.2,812.5 413.2,801.5" fill="#444444"/>
-<text x="196.0" y="804.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">review + rating</text>
-<polyline points="425,821.0 188,821.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="188.0,821.0 199.8,815.5 199.8,826.5" fill="#444444"/>
-<text x="196.0" y="836.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">rating</text>
+<polyline points="425,764.0 188,764.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,764.0 199.8,758.5 199.8,769.5" fill="#444444"/>
+<text x="196.0" y="758.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">live map, alerts</text>
+<rect x="8" y="804.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="98.0" y="824.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
+<polyline points="188,811.0 425,811.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="425.0,811.0 413.2,816.5 413.2,805.5" fill="#444444"/>
+<text x="196.0" y="808.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">inspection + expenses</text>
+<polyline points="425,825.0 188,825.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,825.0 199.8,819.5 199.8,830.5" fill="#444444"/>
+<text x="196.0" y="840.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">refund, reports</text>
 <rect x="8" y="854.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
-<text x="98.0" y="874.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
+<text x="98.0" y="874.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Renter</text>
 <polyline points="188,861.0 425,861.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="425.0,861.0 413.2,866.5 413.2,855.5" fill="#444444"/>
 <text x="196.0" y="858.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">review + rating</text>
 <polyline points="425,875.0 188,875.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="188.0,875.0 199.8,869.5 199.8,880.5" fill="#444444"/>
 <text x="196.0" y="890.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">rating</text>
-<rect x="8" y="904.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
-<text x="98.0" y="924.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Admin</text>
-<polyline points="425,918.0 188,918.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="188.0,918.0 199.8,912.5 199.8,923.5" fill="#444444"/>
-<text x="196.0" y="912.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">audit log</text>
+<rect x="8" y="908.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="98.0" y="928.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Car Owner</text>
+<polyline points="188,915.0 425,915.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="425.0,915.0 413.2,920.5 413.2,909.5" fill="#444444"/>
+<text x="196.0" y="912.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">review + rating</text>
+<polyline points="425,929.0 188,929.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,929.0 199.8,923.5 199.8,934.5" fill="#444444"/>
+<text x="196.0" y="944.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">rating</text>
+<rect x="8" y="958.0" width="180" height="28" rx="0" fill="#EEEEEE" stroke="#8A8A8A" stroke-width="2"/>
+<text x="98.0" y="978.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Admin</text>
+<polyline points="425,972.0 188,972.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="188.0,972.0 199.8,966.5 199.8,977.5" fill="#444444"/>
+<text x="196.0" y="966.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#111111" text-anchor="start">audit log</text>
 <path d="M 1440 85.0 H 1100 V 115.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
 <text x="1114.0" y="107.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D1  USERS</text>
 <path d="M 1440 234.0 H 1100 V 264.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
@@ -164,26 +172,26 @@
 <text x="1114.0" y="373.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D5  VEHICLE_DOCUMENTS</text>
 <path d="M 1440 434.0 H 1100 V 464.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
 <text x="1114.0" y="456.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D3  DRIVERS</text>
-<path d="M 1440 515.0 H 1100 V 545.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="537.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D6  BOOKINGS</text>
-<path d="M 1440 551.0 H 1100 V 581.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="573.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D7  CONTRACTS</text>
-<path d="M 1440 587.0 H 1100 V 617.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="609.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D8  PAYMENTS</text>
-<path d="M 1440 623.0 H 1100 V 653.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="645.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D10  LOCATIONS</text>
-<path d="M 1440 659.0 H 1100 V 689.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="681.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D11  ALERTS</text>
-<path d="M 1440 693.0 H 1100 V 723.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="715.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D9  INSPECTIONS</text>
-<path d="M 1440 729.0 H 1100 V 759.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="751.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D12  MAINTENANCE_LOGS</text>
-<path d="M 1440 765.0 H 1100 V 795.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="787.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D13  EXPENSES</text>
-<path d="M 1440 803.0 H 1100 V 833.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="825.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D14  REVIEWS</text>
-<path d="M 1440 869.0 H 1100 V 899.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
-<text x="1114.0" y="891.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D15  AUDIT_LOGS</text>
+<path d="M 1440 542.0 H 1100 V 572.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="564.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D6  BOOKINGS</text>
+<path d="M 1440 578.0 H 1100 V 608.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="600.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D7  CONTRACTS</text>
+<path d="M 1440 641.0 H 1100 V 671.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="663.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D8  PAYMENTS</text>
+<path d="M 1440 677.0 H 1100 V 707.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="699.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D10  LOCATIONS</text>
+<path d="M 1440 713.0 H 1100 V 743.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="735.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D11  ALERTS</text>
+<path d="M 1440 747.0 H 1100 V 777.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="769.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D9  INSPECTIONS</text>
+<path d="M 1440 783.0 H 1100 V 813.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="805.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D12  MAINTENANCE_LOGS</text>
+<path d="M 1440 819.0 H 1100 V 849.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="841.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D13  EXPENSES</text>
+<path d="M 1440 857.0 H 1100 V 887.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D14  REVIEWS</text>
+<path d="M 1440 923.0 H 1100 V 953.0 H 1440" fill="none" stroke="#2F5597" stroke-width="2"/>
+<text x="1114.0" y="945.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#111111" text-anchor="start">D15  AUDIT_LOGS</text>
 <polyline points="775,109.0 786,109.0 786,100.0 1100,100.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,100.0 1088.2,105.5 1088.2,94.5" fill="#444444"/>
 <polygon points="775.0,109.0 786.8,103.5 786.8,114.5" fill="#444444"/>
@@ -199,64 +207,64 @@
 <polyline points="775,475.0 786,475.0 786,437.0 1100,437.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,437.0 1088.2,442.5 1088.2,431.5" fill="#444444"/>
 <polygon points="775.0,475.0 786.8,469.5 786.8,480.5" fill="#444444"/>
-<polyline points="775,547.0 786,547.0 786,518.0 1100,518.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,518.0 1088.2,523.5 1088.2,512.5" fill="#444444"/>
-<polygon points="775.0,547.0 786.8,541.5 786.8,552.5" fill="#444444"/>
-<polyline points="775,559.8 800,559.8 800,566.0 1100,566.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,566.0 1088.2,571.5 1088.2,560.5" fill="#444444"/>
-<polyline points="775,572.6 814,572.6 814,590.0 1100,590.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,590.0 1088.2,595.5 1088.2,584.5" fill="#444444"/>
-<polyline points="775,651.0 786,651.0 786,638.0 1100,638.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,638.0 1088.2,643.5 1088.2,632.5" fill="#444444"/>
-<polyline points="775,672.3 800,672.3 800,662.0 1100,662.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,662.0 1088.2,667.5 1088.2,656.5" fill="#444444"/>
-<polygon points="775.0,672.3 786.8,666.8 786.8,677.8" fill="#444444"/>
-<polyline points="775,741.0 786,741.0 786,708.0 1100,708.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,708.0 1088.2,713.5 1088.2,702.5" fill="#444444"/>
-<polygon points="775.0,741.0 786.8,735.5 786.8,746.5" fill="#444444"/>
-<polyline points="775,750.2 800,750.2 800,744.0 1100,744.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,744.0 1088.2,749.5 1088.2,738.5" fill="#444444"/>
-<polygon points="775.0,750.2 786.8,744.7 786.8,755.7" fill="#444444"/>
-<polyline points="775,759.4 814,759.4 814,780.0 1100,780.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,780.0 1088.2,785.5 1088.2,774.5" fill="#444444"/>
-<polygon points="775.0,759.4 786.8,753.9 786.8,764.9" fill="#444444"/>
-<polyline points="775,821.0 786,821.0 786,818.0 1100,818.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,818.0 1088.2,823.5 1088.2,812.5" fill="#444444"/>
-<polyline points="775,918.0 786,918.0 786,884.0 1100,884.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,884.0 1088.2,889.5 1088.2,878.5" fill="#444444"/>
-<polyline points="775,585.4 826,585.4 826,261.0 1100,261.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="775,574.0 786,574.0 786,545.0 1100,545.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,545.0 1088.2,550.5 1088.2,539.5" fill="#444444"/>
+<polygon points="775.0,574.0 786.8,568.5 786.8,579.5" fill="#444444"/>
+<polyline points="775,586.8 800,586.8 800,593.0 1100,593.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,593.0 1088.2,598.5 1088.2,587.5" fill="#444444"/>
+<polyline points="775,599.6 814,599.6 814,644.0 1100,644.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,644.0 1088.2,649.5 1088.2,638.5" fill="#444444"/>
+<polyline points="775,705.0 786,705.0 786,692.0 1100,692.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,692.0 1088.2,697.5 1088.2,686.5" fill="#444444"/>
+<polyline points="775,726.3 800,726.3 800,716.0 1100,716.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,716.0 1088.2,721.5 1088.2,710.5" fill="#444444"/>
+<polygon points="775.0,726.3 786.8,720.8 786.8,731.8" fill="#444444"/>
+<polyline points="775,795.0 786,795.0 786,762.0 1100,762.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,762.0 1088.2,767.5 1088.2,756.5" fill="#444444"/>
+<polygon points="775.0,795.0 786.8,789.5 786.8,800.5" fill="#444444"/>
+<polyline points="775,804.2 800,804.2 800,798.0 1100,798.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,798.0 1088.2,803.5 1088.2,792.5" fill="#444444"/>
+<polygon points="775.0,804.2 786.8,798.7 786.8,809.7" fill="#444444"/>
+<polyline points="775,813.4 814,813.4 814,834.0 1100,834.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,834.0 1088.2,839.5 1088.2,828.5" fill="#444444"/>
+<polygon points="775.0,813.4 786.8,807.9 786.8,818.9" fill="#444444"/>
+<polyline points="775,875.0 786,875.0 786,872.0 1100,872.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,872.0 1088.2,877.5 1088.2,866.5" fill="#444444"/>
+<polyline points="775,972.0 786,972.0 786,938.0 1100,938.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,938.0 1088.2,943.5 1088.2,932.5" fill="#444444"/>
+<polyline points="775,612.4 826,612.4 826,261.0 1100,261.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,261.0 1088.2,266.5 1088.2,255.5" fill="#444444"/>
-<polyline points="775,598.2 844,598.2 844,324.0 1100,324.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="775,625.2 844,625.2 844,324.0 1100,324.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,324.0 1088.2,329.5 1088.2,318.5" fill="#444444"/>
-<polyline points="775,611.0 862,611.0 862,461.0 1100,461.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="775,638.0 862,638.0 862,461.0 1100,461.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,461.0 1088.2,466.5 1088.2,455.5" fill="#444444"/>
-<polyline points="775,693.7 880,693.7 880,332.0 1100,332.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="775,747.7 880,747.7 880,332.0 1100,332.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,332.0 1088.2,337.5 1088.2,326.5" fill="#444444"/>
-<polyline points="775,715.0 898,715.0 898,530.0 1100,530.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,530.0 1088.2,535.5 1088.2,524.5" fill="#444444"/>
-<polyline points="775,768.6 916,768.6 916,614.0 1100,614.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,614.0 1088.2,619.5 1088.2,608.5" fill="#444444"/>
-<polyline points="775,777.8 934,777.8 934,686.0 1100,686.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,686.0 1088.2,691.5 1088.2,680.5" fill="#444444"/>
-<polyline points="775,787.0 952,787.0 952,340.0 1100,340.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="775,769.0 898,769.0 898,557.0 1100,557.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,557.0 1088.2,562.5 1088.2,551.5" fill="#444444"/>
+<polyline points="775,822.6 916,822.6 916,668.0 1100,668.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,668.0 1088.2,673.5 1088.2,662.5" fill="#444444"/>
+<polyline points="775,831.8 934,831.8 934,740.0 1100,740.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,740.0 1088.2,745.5 1088.2,734.5" fill="#444444"/>
+<polyline points="775,841.0 952,841.0 952,340.0 1100,340.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="1100.0,340.0 1088.2,345.5 1088.2,334.5" fill="#444444"/>
-<polyline points="775,861.0 970,861.0 970,542.0 1100,542.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
-<polygon points="1100.0,542.0 1088.2,547.5 1088.2,536.5" fill="#444444"/>
+<polyline points="775,915.0 970,915.0 970,569.0 1100,569.0" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1100.0,569.0 1088.2,574.5 1088.2,563.5" fill="#444444"/>
 <text x="1090.0" y="94.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">users, 2FA data</text>
 <text x="1090.0" y="231.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">ID photos, status</text>
 <text x="1090.0" y="310.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">vehicles, safe zone</text>
 <text x="1090.0" y="360.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">OR and CR photos</text>
 <text x="1090.0" y="431.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">drivers, licenses</text>
-<text x="1090.0" y="512.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">bookings</text>
-<text x="1090.0" y="560.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">signed contracts</text>
-<text x="1090.0" y="584.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">payment records</text>
-<text x="1090.0" y="632.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">GPS points</text>
-<text x="1090.0" y="656.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">off-route alerts</text>
-<text x="1090.0" y="702.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">return inspections</text>
-<text x="1090.0" y="738.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">service logs</text>
-<text x="1090.0" y="774.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">expenses</text>
-<text x="1090.0" y="812.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">reviews, ratings</text>
-<text x="1090.0" y="878.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">audit records</text>
+<text x="1090.0" y="539.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">bookings</text>
+<text x="1090.0" y="587.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">signed contracts</text>
+<text x="1090.0" y="638.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">payment records</text>
+<text x="1090.0" y="686.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">GPS points</text>
+<text x="1090.0" y="710.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">off-route alerts</text>
+<text x="1090.0" y="756.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">return inspections</text>
+<text x="1090.0" y="792.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">service logs</text>
+<text x="1090.0" y="828.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">expenses</text>
+<text x="1090.0" y="866.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">reviews, ratings</text>
+<text x="1090.0" y="932.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="normal" fill="#111111" text-anchor="end">audit records</text>
 <text x="832.0" y="425.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="start">renter status</text>
 <text x="850.0" y="500.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="start">rate + zone</text>
 <text x="868.0" y="608.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="start">verified driver</text>
@@ -266,7 +274,7 @@
 <text x="940.0" y="772.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="start">route alerts</text>
 <text x="946.0" y="561.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="end">updated mileage</text>
 <text x="976.0" y="405.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#111111" text-anchor="start">completed trips</text>
-<text x="8.0" y="950.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">Legend:  rectangle = external entity (drawn again near each process for clarity)   |   rounded box = process   |   open box = data store   |   arrow = data flow.</text>
-<text x="8.0" y="968.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">Processes 1.0 to 8.0 also send audit records to 9.0 Log Audits (arrows left out to keep the diagram clear). The full list of flows is in the tables.</text>
-<text x="8.0" y="986.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">All 15 data stores and all uploaded documents (.enc) keep 3 rotated backup copies inside the system; the server restores the newest valid copy when a file is damaged or missing.</text>
+<text x="8.0" y="1026.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">Legend:  rectangle = external entity (drawn again near each process for clarity)   |   rounded box = process   |   open box = data store   |   arrow = data flow.</text>
+<text x="8.0" y="1044.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">Processes 1.0 to 8.0 also send audit records to 9.0 Log Audits (arrows left out to keep the diagram clear). The full list of flows is in the tables.</text>
+<text x="8.0" y="1062.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#333333" text-anchor="start">All 15 data stores and all uploaded documents (.enc) keep 3 rotated backup copies inside the system; the server restores the newest valid copy when a file is damaged or missing.</text>
 </svg>

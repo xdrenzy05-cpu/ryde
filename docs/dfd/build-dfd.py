@@ -1,4 +1,4 @@
-"""Build the DFD figures for RydeHaul (current system, with 2FA and guided booking).
+"""Build the DFD figures for RydeHaul (current system, with 2FA, guided booking, and OpenStreetMap place search).
 
 Outputs (PNG + SVG) in docs/dfd/figures/:
   Figure-3-Context-Diagram.png / .svg   (Context Diagram, Level 0)
@@ -175,6 +175,7 @@ def build_context():
     cv.entity(1530, 156, 170, 48, "Car Owner")
     cv.entity(1530, 610, 170, 48, "Admin")
     cv.entity(690, 18, 220, 48, "Authenticator App")
+    cv.entity(560, 660, 250, 48, "OpenStreetMap")
 
     # Renter -> System (upper arrow)
     cv.bez_arrow((190, 412), (430, 390), on_circle(C, R, 190))
@@ -247,6 +248,13 @@ def build_context():
     cv.arrow([(850, 68), dn_to])
     cv.block(866, 176, ["6-digit code", "(typed by the user)"], size=19)
 
+    # System -> OpenStreetMap: the place search query goes down to the box
+    cv.arrow([(745, 525), (640, 660)])
+    cv.block(832, 590, ["place search query"], size=19)
+    # OpenStreetMap -> System: matching places come back up
+    cv.arrow([(720, 660), (819, 538)])
+    cv.block(832, 618, ["matching places", "(name, address, coordinates)"], size=19, lh=23)
+
     cv.text(20, 758, "Legend:  rectangle = external entity    |    circle = process    |    arrow = data flow.  No data stores are shown in a Context Diagram.",
             size=17, color=NOTE)
     cv.save("Figure-3-Context-Diagram")
@@ -256,8 +264,7 @@ def build_context():
 # Figure 4 (NEW): Level 1 DFD with 2FA
 # ----------------------------------------------------------------------------
 def build_level1():
-    W, H = 1450, 1000
-    cv = Canvas(W, H)
+    W = 1450
 
     EX, EW, EH = 8, 180, 28
     PX, PW = 425, 350
@@ -283,7 +290,8 @@ def build_level1():
                   ("Admin", "verify / reject license", None)]},
         {"p": "5.0", "h": 88, "lines": ["5.0 Manage Bookings,", "Contract and Payment"],
          "ents": [("Renter", "booking request, name", "quote, status, payment"),
-                  ("Car Owner", "approve / reject / start", "booking request")]},
+                  ("Car Owner", "approve / reject / start", "booking request"),
+                  ("OpenStreetMap", "matching places", "place search query")]},
         {"p": "6.0", "h": 88, "lines": ["6.0 Track Trip and", "Geofence Alerts"],
          "ents": [("Renter", "GPS location points", "trip map, ETA"),
                   ("Car Owner", None, "live map, alerts")]},
@@ -308,6 +316,9 @@ def build_level1():
         r["span"] = span
         r["cy"] = cy
         y += span + (GAP + 4 if r["p"] == "6.0" else GAP)
+
+    H = y + 68
+    cv = Canvas(W, H)
 
     # ---- processes ----
     for p, (cy, h, lines, _) in procs.items():
@@ -469,13 +480,13 @@ def build_level1():
             anchor, lx, ly = cross_lbl[(p, d)]
             cv.text(lx, ly, label, size=15, anchor=anchor, bg=True)
 
-    cv.text(8, 950,
+    cv.text(8, y + 18,
             "Legend:  rectangle = external entity (drawn again near each process for clarity)   |   rounded box = process   |   open box = data store   |   arrow = data flow.",
             size=14, color=NOTE)
-    cv.text(8, 968,
+    cv.text(8, y + 36,
             "Processes 1.0 to 8.0 also send audit records to 9.0 Log Audits (arrows left out to keep the diagram clear). The full list of flows is in the tables.",
             size=14, color=NOTE)
-    cv.text(8, 986,
+    cv.text(8, y + 54,
             "All 15 data stores and all uploaded documents (.enc) keep 3 rotated backup copies inside the system; the server restores the newest valid copy when a file is damaged or missing.",
             size=14, color=NOTE)
     cv.save("Figure-4-DFD-Level-1")
