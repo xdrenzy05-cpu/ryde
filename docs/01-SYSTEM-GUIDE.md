@@ -208,7 +208,13 @@ This is the extra requirement for **With driver** bookings. **Self-drive** booki
 2. Renter picks a vehicle → Book screen. It is a guided flow with four steps and a progress bar
    (`.stepper`): **1 Trip** → **2 Dates** → **3 Contract** → **4 Confirm**.
    - Step 1 Trip: Service (Moving / Hauling / Travel; a Truck only has Moving or Hauling),
-     Rental option (**Self-drive** or **With driver**), pick-up and drop-off from 8 Luzon places (`PLACES` in app.js).
+     Rental option (**Self-drive** or **With driver**), pick-up and drop-off places.
+     Each place has a search box: the renter types a place or address (3 or more letters) and picks a
+     result from the list, which shows the name and the full address. The 8 preset Luzon places
+     (`PLACES` in app.js) are still there under "Quick pick: common places".
+     `GET /api/places?q=...` asks OpenStreetMap Nominatim (free, no API key, Philippines only, 5 results,
+     1 request per second with a small cache) and returns `{ label, lat, lng }`. The label can be up to
+     120 characters, so the driver sees the full address of the pick-up and drop-off.
    - Step 2 Dates: start date and return date.
    - Step 3 Contract: typed name, agree checkbox, payment method.
    - Step 4 Confirm: summary of the booking and the total.

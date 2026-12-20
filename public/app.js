@@ -6,12 +6,14 @@ const $ = s => document.querySelector(s);
 const app = $('#app');
 const S = { token: localStorage.getItem('rh_token'), user: null, tab: null, view: null, auth: 'login', twoFA: null,
             q: '', type: 'All', timers: [], map: null, layer: null, fitted: false, watch: null, sim: null,
-            vehicles: [], bookings: [], trackT: null, bookStep: 1 };
+            vehicles: [], bookings: [], trackT: null, bookStep: 1, placeTimers: {}, placeResults: {} };
 
 // Preset places (Luzon, reachable by road). Real GPS coordinates.
 const PLACES = { 'Manila': [14.5995, 120.9842], 'Quezon City': [14.676, 121.0437], 'Tagaytay': [14.1153, 120.9621],
   'Batangas City': [13.7565, 121.0583], 'Angeles': [15.1450, 120.5887], 'Baguio': [16.4023, 120.596], 'Vigan': [17.5747, 120.3869], 'Naga': [13.6218, 123.1948] };
-const pl = n => ({ label: n, lat: PLACES[n][0], lng: PLACES[n][1] });
+const preset = n => ({ label: n, lat: PLACES[n][0], lng: PLACES[n][1] });
+const chosenPlace = (d, k) => ({ label: d[k], lat: +d[k + 'Lat'], lng: +d[k + 'Lng'] });
+const hasPlace = (d, k) => !!d[k] && d[k + 'Lat'] !== '' && d[k + 'Lng'] !== '' && isFinite(+d[k + 'Lat']) && isFinite(+d[k + 'Lng']);
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,7 +240,7 @@ const SCREENS = {
   },
 
   async book() {
-    const v = S.view.vehicle, opts = Object.keys(PLACES).map(p => `<option>${p}</option>`).join('');
+    const v = S.view.vehicle;
     const services = v.type === 'Truck' ? ['Moving', 'Hauling'] : ['Moving', 'Hauling', 'Travel']; // trucks are only for moving and hauling
     const drivers = await api(`/vehicles/${v.id}/drivers`);
     const driverField = `<div id="driverWrap"><label for="driverId">Driver (for with-driver)</label>${drivers.length
@@ -255,7 +257,7 @@ const SCREENS = {
           <div><label for="service">Service</label><select id="service" name="service">${services.map(s => `<option>${s}</option>`).join('')}</select></div>
           <div><label for="driveOption">Rental option</label><select id="driveOption" name="driveOption"><option value="self-drive">Self-drive</option><option value="with-driver">With driver</option></select></div>
           ${driverField}
-          <div class="two"><div><label for="pickup">Pick-up</label><select id="pickup" name="pickup">${opts}</select></div><div><label for="dropoff">Drop-off</label><select id="dropoff" name="dropoff">${opts}</select></div></div>
+          <div class="stack place-two">${placeField('pickup', 'Pick-up')}${placeField('dropoff', 'Drop-off')}</div>
         </section>
         <section class="bstep" data-bstep="2" aria-label="Step 2: Dates and price" hidden>
           <div class="two"><div><label for="start">Start date</label><input id="start" name="start" type="date" min="${today()}" value="${today()}"></div><div><label for="end">Return date</label><input id="end" name="end" type="date" min="${today()}" value="${today()}"></div></div>
@@ -278,7 +280,8 @@ const SCREENS = {
         </div>
       </form>`,
       after: () => {
-        $('#dropoff').value = 'Baguio';
+        setPlace('pickup', preset('Manila'), true);
+        setPlace('dropoff', preset('Baguio'), true);
         const sync = () => { const w = $('#driverWrap'); if (w) w.style.display = $('#driveOption').value === 'with-driver' ? '' : 'none'; };
         $('form[data-form=book]').addEventListener('input', sync);
         sync(); quote(); bookStepView();
@@ -415,13 +418,68 @@ async function liveTick() {
   if (!items || !$('#liveinfo')) return;
   $('#liveinfo').innerHTML = liveInfo(items, alerts); drawLive(items);
 }
+/* ---------- pick-up and drop-off: search a place or pick a preset ---------- */
+const presetChips = f => Object.keys(PLACES).map(p => `<button type="button" class="chip" data-act="pickPreset" data-field="${f}" data-name="${esc(p)}">${esc(p)}</button>`).join('');
+const placeField = (f, text) => `<div class="place" data-place="${f}">
+  <label for="${f}Search">${text}</label>
+  <input type="search" id="${f}Search" placeholder="Search a place or address" autocomplete="off" data-oninput="placeSearch">
+  <input type="hidden" id="${f}" name="${f}"><input type="hidden" id="${f}Lat" name="${f}Lat"><input type="hidden" id="${f}Lng" name="${f}Lng">
+  <p class="place-picked" id="${f}Picked" aria-live="polite" hidden></p>
+  <div class="place-list" id="${f}List" role="listbox" aria-label="${text} search results" hidden></div>
+  <details class="place-presets"><summary>Quick pick: common places</summary><div class="chips">${presetChips(f)}</div></details>
+</div>`;
+function clearPlace(field) {
+  const g = id => document.getElementById(id);
+  if (!g(field)) return;
+  g(field).value = ''; g(field + 'Lat').value = ''; g(field + 'Lng').value = '';
+  const picked = g(field + 'Picked'); picked.textContent = ''; picked.hidden = true;
+  const list = g(field + 'List'); list.hidden = true; list.innerHTML = '';
+  S.placeResults[field] = [];
+}
+function setPlace(field, p, quiet) {
+  clearPlace(field);
+  if (p) {
+    document.getElementById(field).value = p.label;
+    document.getElementById(field + 'Lat').value = p.lat;
+    document.getElementById(field + 'Lng').value = p.lng;
+    const picked = document.getElementById(field + 'Picked'); picked.textContent = 'Picked: ' + p.label; picked.hidden = false;
+    const s = document.getElementById(field + 'Search'); if (s) s.value = '';
+  }
+  clearTimeout(S.placeTimers[field]);
+  if (!quiet) quote();
+}
+function placeSearch(el) {
+  const field = el.id.replace(/Search$/, ''), q = el.value.trim();
+  const list = document.getElementById(field + 'List'); if (!list) return;
+  if (document.getElementById(field).value) { clearPlace(field); quote(); }   // a new search replaces the old pick
+  clearTimeout(S.placeTimers[field]);
+  if (q.length < 3) { list.hidden = true; list.innerHTML = ''; return; }
+  list.hidden = false; list.innerHTML = '<p class="muted pad">Searching…</p>';
+  S.placeTimers[field] = setTimeout(() => runPlaceSearch(field, q), 400);
+}
+async function runPlaceSearch(field, q) {
+  const list = document.getElementById(field + 'List'); if (!list || !list.isConnected) return;
+  try {
+    const res = await api('/places?q=' + encodeURIComponent(q));
+    const s = document.getElementById(field + 'Search');
+    if (!s || s.value.trim() !== q || !list.isConnected) return;  // ignore old answers
+    S.placeResults[field] = res;
+    list.innerHTML = res.length ? res.map((p, i) => `<button type="button" class="place-opt" role="option" data-act="pickPlace" data-field="${field}" data-i="${i}">${esc(p.label)}</button>`).join('')
+      : '<p class="muted pad">No place found. Check the spelling, or type the city name too (for example, Baguio).</p>';
+  } catch (e) {
+    if (list.isConnected) list.innerHTML = `<p class="muted pad">${esc(e.message)}</p>`;
+  }
+}
+
 async function quote() {
   const f = $('form[data-form=book]'); if (!f) return;
   const d = Object.fromEntries(new FormData(f)), box = $('#quote');
   S.view.quote = null;
-  if (d.pickup === d.dropoff) { box.innerHTML = '<p class="muted">Choose different pick-up and drop-off places to see the price.</p>'; return; }
+  if (!hasPlace(d, 'pickup') || !hasPlace(d, 'dropoff')) { box.innerHTML = '<p class="muted">Search and choose a pick-up and a drop-off place to see the price.</p>'; return; }
+  const pickup = chosenPlace(d, 'pickup'), dropoff = chosenPlace(d, 'dropoff');
+  if (pickup.label === dropoff.label || (pickup.lat === dropoff.lat && pickup.lng === dropoff.lng)) { box.innerHTML = '<p class="muted">Choose different pick-up and drop-off places to see the price.</p>'; return; }
   try {
-    const q = await api('/quote', 'POST', { vehicleId: S.view.vehicle.id, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end });
+    const q = await api('/quote', 'POST', { vehicleId: S.view.vehicle.id, pickup, dropoff, start: d.start, end: d.end });
     if (!f.isConnected) return;
     S.view.quote = q;
     const v = S.view.vehicle;
@@ -453,7 +511,9 @@ function bookProblem(n) {
   const f = $('form[data-form=book]'); if (!f) return 'The booking form is not ready. Reload the page.';
   const d = Object.fromEntries(new FormData(f));
   if (n === 1) {
-    if (d.pickup === d.dropoff) return 'Pick-up and drop-off must be different places. Choose another place.';
+    if (!hasPlace(d, 'pickup')) return 'Search and choose the pick-up place from the list.';
+    if (!hasPlace(d, 'dropoff')) return 'Search and choose the drop-off place from the list.';
+    if (d.pickup === d.dropoff || (+d.pickupLat === +d.dropoffLat && +d.pickupLng === +d.dropoffLng)) return 'Pick-up and drop-off must be different places. Choose another place.';
     if (d.driveOption === 'with-driver' && !d.driverId) return 'This owner has no verified driver yet. Choose Self-drive, or ask the owner to add a driver.';
   }
   if (n === 2) {
@@ -534,6 +594,8 @@ const A = {
     S.bookStep = 1; S.view = { name: 'book', vehicle: byId(S.vehicles, el.dataset.id) }; show();
   },
   bookNext: () => { if (bookCheck(S.bookStep)) { S.bookStep++; bookStepView(); } },
+  pickPlace: el => { const p = (S.placeResults[el.dataset.field] || [])[Number(el.dataset.i)]; if (p) setPlace(el.dataset.field, p); },
+  pickPreset: el => setPlace(el.dataset.field, preset(el.dataset.name)),
   bookPrev: () => { if (S.bookStep > 1) { S.bookStep--; bookStepView(); } },
   a11yBig: () => { S.a11y.big = !S.a11y.big; saveA11y(); redraw(); },
   a11yDark: () => { S.a11y.dark = !S.a11y.dark; saveA11y(); redraw(); },
@@ -697,7 +759,7 @@ const F = {
     const sum = $('#bookSummary').innerHTML;
     confirmDlg('Confirm booking?', `<div class="stack">${sum}</div>`, async () => {
       const d = Object.fromEntries(new FormData(f));
-      await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, driveOption: d.driveOption, driverId: d.driverId || null, pickup: pl(d.pickup), dropoff: pl(d.dropoff), start: d.start, end: d.end,
+      await api('/bookings', 'POST', { vehicleId: S.view.vehicle.id, service: d.service, driveOption: d.driveOption, driverId: d.driverId || null, pickup: chosenPlace(d, 'pickup'), dropoff: chosenPlace(d, 'dropoff'), start: d.start, end: d.end,
         signedName: d.signedName, agree: !!d.agree, method: d.method });
       toast('Booking sent to the owner'); S.bookStep = 1; S.view = null; S.tab = 'bookings'; show();
     }, 'Confirm and sign');
@@ -710,7 +772,7 @@ const F = {
   },
   expense: async f => { await api('/expenses', 'POST', Object.fromEntries(new FormData(f))); toast('Expense added'); show(); }
 };
-const I = { search: el => { S.q = el.value; $('#vlist').innerHTML = vlist(); }, quote };
+const I = { search: el => { S.q = el.value; $('#vlist').innerHTML = vlist(); }, quote, placeSearch };
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || !A[el.dataset.act]) return;

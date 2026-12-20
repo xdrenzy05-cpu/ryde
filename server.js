@@ -249,7 +249,7 @@ function quote(v, pickup, dropoff, start, end) {
 const place = p => {
   const lat = +p?.lat, lng = +p?.lng;
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) bad(400, 'Choose valid pick-up and drop-off places');
-  return { label: str(p.label).slice(0, 60) || 'Custom', lat, lng };
+  return { label: str(p.label).slice(0, 120) || 'Custom', lat, lng };
 };
 
 /* ---------- serializers ---------- */
@@ -593,6 +593,56 @@ add('POST', '/api/expenses', ['owner'], ({ user, body }) => {
   if (!str(body.label) || !(amount > 0)) bad(400, 'Enter what the expense was for and the amount');
   db.expenses.unshift({ id: uid('e'), ownerId: user.id, label: str(body.label), amount, at: now() });
   save(); return { ok: true };
+});
+
+/* ----- address search for pick-up and drop-off (OpenStreetMap Nominatim, free, no API key) ----- */
+const PLACE_CACHE = new Map();    // search text -> results
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+let placeAskedAt = 0;             // Nominatim asks for about 1 request per second
+function placeLabel(r) {          // "Name — street, city, province"
+  const a = r.address || {};
+  const name = str(r.name || a.attraction || a.building || a.road);
+  const parts = str(r.display_name).split(',').map(s => s.trim()).filter(Boolean);
+  if (parts.length && name && parts[0].toLowerCase() === name.toLowerCase()) parts.shift();
+  if (parts.length && /^philippines$/i.test(parts[parts.length - 1])) parts.pop();
+  const rest = parts.join(', ');
+  let label = name && rest ? name + ' — ' + rest : name || rest;
+  while (label.length > 120 && parts.length > 1) { // drop the last part (region, province) until the label fits
+    parts.pop();
+    const r = parts.join(', ');
+    label = name && r ? name + ' — ' + r : name || r;
+  }
+  return label.slice(0, 120);
+}
+async function searchPlaces(q) {
+  const key = q.toLowerCase();
+  if (PLACE_CACHE.has(key)) return PLACE_CACHE.get(key);
+  const wait = 1000 - (Date.now() - placeAskedAt);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  placeAskedAt = Date.now();
+  const url = `${NOMINATIM}?format=jsonv2&addressdetails=1&limit=5&countrycodes=ph&accept-language=en&q=${encodeURIComponent(q)}`;
+  let res;
+  try {
+    res = await fetch(url, { headers: { 'User-Agent': 'RydeHaul/1.0 (student project; place search)' }, signal: AbortSignal.timeout(8000) });
+  } catch { bad(502, 'Address search is not available now. Check your internet, or choose a quick place'); }
+  if (!res.ok) bad(502, 'Address search is not available now. Try again in a moment, or choose a quick place');
+  const list = await res.json().catch(() => []);
+  const out = [];
+  for (const r of Array.isArray(list) ? list : []) {
+    const lat = +r.lat, lng = +r.lon;
+    if (!isFinite(lat) || !isFinite(lng)) continue;
+    const label = placeLabel(r);
+    if (label && !out.some(p => p.label === label)) out.push({ label, lat, lng });
+  }
+  if (PLACE_CACHE.size >= 200) PLACE_CACHE.clear();
+  PLACE_CACHE.set(key, out);
+  return out;
+}
+add('GET', '/api/places', ANY, async ({ req, user, query }) => {
+  const q = str(query.q);
+  if (q.length < 3) bad(400, 'Type at least 3 letters to search a place');
+  rateLimit(req, 'places:' + user.id, 30, 60 * 1000);
+  return searchPlaces(q.slice(0, 100));
 });
 
 /* ----- quote and booking ----- */

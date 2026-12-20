@@ -62,12 +62,21 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink)}
 textarea{padding:12px 14px;min-height:80px}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;accent-color:var(--ink);flex:none}
 .pw{position:relative}
-.pw input{padding-right:78px}
-.pw button{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--cream-2);color:var(--ink);font:800 14px Barlow,sans-serif;cursor:pointer}
+.pw input{padding-right:58px}
+.pw button{position:absolute;right:9px;top:50%;transform:translateY(-50%);min-height:28px;padding:0 8px;border:0;border-radius:7px;background:var(--cream-2);color:var(--ink);font:800 12px Barlow,sans-serif;cursor:pointer}
 .pw button:hover{background:var(--orange-soft)}
 .opt{display:flex;align-items:center;gap:10px;font-weight:700;margin:0;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
 .opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .two{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+/* pick-up and drop-off place search */
+.place-picked{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--orange-soft);color:#5A3200;font:600 14px/1.35 Barlow,sans-serif;overflow-wrap:anywhere}
+.place-list{margin-top:8px;display:grid;gap:8px;max-height:260px;overflow:auto}
+.place-opt{display:block;width:100%;min-height:48px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:600 15px/1.35 Barlow,sans-serif;text-align:left;cursor:pointer}
+.place-opt:hover{border-color:var(--ink)}
+.place-list .pad{padding:8px 4px;margin:0}
+.place-presets{margin-top:8px}
+.place-presets summary{font:700 14px Barlow,sans-serif;color:var(--muted);cursor:pointer;padding:4px 0}
+.place-presets .chips{margin-top:8px}
 .contract{background:var(--cream-2);border-radius:14px;padding:14px;font-size:15px;color:#3A362F}
 
 /* tabs: floating bar on phones, inline on desktop */
@@ -214,6 +223,9 @@ html.a11y-dark .chip.s-rejected,html.a11y-dark .chip.s-cancelled{background:#4a1
 html.a11y-dark .chip.s-active,html.a11y-dark .chip.s-rented{background:#FB9A0B;color:#121413}
 html.a11y-dark button.chip.on{background:#FB9A0B;color:#121413}
 html.a11y-dark .pk-opt.on{border-color:#FB9A0B;background:#3A2D14}
+html.a11y-dark .place-opt{background:#1C1F1D;color:#fff;border-color:#4A4F4C}
+html.a11y-dark .place-opt:hover{border-color:#FB9A0B}
+html.a11y-dark .place-picked{background:#3A2D14;color:#FFD08A}
 html.a11y-dark .pk-opt i{border-color:#4A4F4C}
 html.a11y-dark .day{background:#262A28;color:#fff;border-color:#262A28}
 html.a11y-dark .day.today{border-color:#FB9A0B}
