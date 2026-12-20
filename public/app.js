@@ -52,16 +52,14 @@ function dialog(title, html, fn, submit = 'Save') {
 const field = (id, text, attrs = '', val = '') => `<div><label for="${id}">${text}</label><input id="${id}" name="${id}" value="${esc(val)}" ${attrs}></div>`;
 const kv = (a, b, cls = '') => `<div class="kv ${cls}"><span>${a}</span><span>${b}</span></div>`;
 
-/* ---------- display settings: bigger text and dark mode (saved in this browser) ---------- */
-S.a11y = (() => { try { return Object.assign({ big: false, dark: false }, JSON.parse(localStorage.getItem('rh_a11y') || '{}')); } catch { return { big: false, dark: false }; } })();
+/* ---------- display settings: dark mode (saved in this browser) ---------- */
+S.a11y = (() => { try { return Object.assign({ dark: false }, JSON.parse(localStorage.getItem('rh_a11y') || '{}')); } catch { return { dark: false }; } })();
 function applyA11y() {
-  document.documentElement.classList.toggle('a11y-big', !!S.a11y.big);
   document.documentElement.classList.toggle('a11y-dark', !!S.a11y.dark);
 }
 function saveA11y() { localStorage.setItem('rh_a11y', JSON.stringify(S.a11y)); applyA11y(); }
 function redraw() { if (S.user) show(); else authScreen(); }
 const a11yBar = () => `<div class="a11y" role="group" aria-label="Display settings">
-  <button type="button" class="a11y-btn" data-act="a11yBig" aria-pressed="${!!S.a11y.big}">Bigger text: ${S.a11y.big ? 'On' : 'Off'}</button>
   <button type="button" class="a11y-btn" data-act="a11yDark" aria-pressed="${!!S.a11y.dark}">Dark mode: ${S.a11y.dark ? 'On' : 'Off'}</button></div>`;
 
 /* Confirm dialog: used before actions that are hard to undo, like cancelling a booking or signing the contract. */
@@ -70,6 +68,34 @@ function confirmDlg(title, html, onYes, yesText = 'Confirm') {
   d.innerHTML = `<div class="stack"><h2>${title}</h2>${html}<div class="row"><button type="button" class="btn btn2" data-act="closeDlg">Go back</button><button type="button" class="btn" id="dlgYes">${yesText}</button></div></div>`;
   d.querySelector('#dlgYes').onclick = async () => { try { await onYes(); d.close(); } catch (err) { toast(err.message); } };
   d.showModal();
+}
+
+/* ---------- menu: dark mode, about the app, customer service ---------- */
+function openDlg(html) {
+  const d = $('#dlg');
+  d.innerHTML = html;
+  if (!d.open) d.showModal();
+}
+function openMenu() {
+  openDlg(`<div class="stack"><h2>Menu</h2>
+    <button type="button" class="menu-item" data-act="a11yDark">Dark mode <span class="chip">${S.a11y.dark ? 'On' : 'Off'}</span></button>
+    <button type="button" class="menu-item" data-act="aboutApp">About the app</button>
+    <button type="button" class="menu-item" data-act="customerService">Customer service</button>
+    <button type="button" class="btn btn2" data-act="menu">Close</button></div>`);
+}
+function aboutApp() {
+  openDlg(`<div class="stack"><h2>About RydeHaul</h2>
+    <p>RydeHaul is a vehicle rental and hauling system for renters, car owners, and admins. Renters book vans, trucks, cars, and utility vehicles for moving, hauling, and long trips.</p>
+    <p class="muted">Features: guided booking, price estimate by distance, driver options, live GPS trip tracking with a safe-zone alert, two-factor login, encrypted documents, and automatic backups.</p>
+    ${kv('Version', '1.0.0')}${kv('Project', 'BSIS student project')}
+    <button type="button" class="btn btn2" data-act="menu">‹ Back to menu</button></div>`);
+}
+function customerService() {
+  openDlg(`<div class="stack"><h2>Customer service</h2>
+    <p class="muted">Need help with a booking, a payment, or your account? Contact the RydeHaul team.</p>
+    <div class="card stack">${kv('Email', '<a href="mailto:support@rydehaul.ph">support@rydehaul.ph</a>')}${kv('Mobile', '<a href="tel:+639170000000">0917 000 0000</a>')}${kv('Hours', 'Monday to Saturday, 8 AM to 6 PM')}</div>
+    <p class="muted">For this demo, the contact details above are samples.</p>
+    <button type="button" class="btn btn2" data-act="menu">‹ Back to menu</button></div>`);
 }
 
 /* ---------- auth (password + two-factor code) ---------- */
@@ -138,8 +164,7 @@ const TABS = {
 };
 function shell(content) {
   return `<header class="top"><img class="brand-mark" src="logo-mark.png" alt="RydeHaul">
-  <div class="who"><span>${esc(S.user.name)}</span><button class="link" data-act="logout">Log out</button></div></header>
-  ${a11yBar()}
+  <div class="who"><span>${esc(S.user.name)}</span><button class="link" data-act="logout">Log out</button><button type="button" class="menu-btn" data-act="menu" aria-haspopup="dialog">☰ Menu</button></div></header>
   <nav class="tabs" aria-label="Main">${TABS[S.user.role].map(t => `<button class="${S.tab === t[0] && !S.view ? 'on' : ''}" data-act="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</nav>
   <main id="main">${content}</main>`;
 }
@@ -282,6 +307,7 @@ const SCREENS = {
       after: () => {
         setPlace('pickup', preset('Manila'), true);
         setPlace('dropoff', preset('Baguio'), true);
+        showFavs('pickup'); showFavs('dropoff');
         const sync = () => { const w = $('#driverWrap'); if (w) w.style.display = $('#driveOption').value === 'with-driver' ? '' : 'none'; };
         $('form[data-form=book]').addEventListener('input', sync);
         sync(); quote(); bookStepView();
@@ -418,21 +444,36 @@ async function liveTick() {
   if (!items || !$('#liveinfo')) return;
   $('#liveinfo').innerHTML = liveInfo(items, alerts); drawLive(items);
 }
-/* ---------- pick-up and drop-off: search a place or pick a preset ---------- */
+/* ---------- pick-up and drop-off: search a place, favorites, or a preset ---------- */
+const favKey = () => String(S.user?.email || '').toLowerCase();
+const favRead = () => { try { return JSON.parse(localStorage.getItem('rh_fav_places') || '{}') || {}; } catch { return {}; } };
+const favList = () => favRead()[favKey()] || [];
+const isFav = p => favList().some(f => f.label === p.label);
+function saveFavs(list) { const m = favRead(); m[favKey()] = list.slice(0, 8); localStorage.setItem('rh_fav_places', JSON.stringify(m)); }
+function toggleFav(p) { const l = favList(), i = l.findIndex(f => f.label === p.label); if (i >= 0) l.splice(i, 1); else l.unshift({ label: p.label, lat: p.lat, lng: p.lng }); saveFavs(l); }
+const shortPlace = l => (l.split(' — ')[0] || l).slice(0, 26);
+function showFavs(f) {
+  const box = document.getElementById(f + 'Favs'); if (!box) return;
+  const l = favList();
+  box.hidden = !l.length;
+  box.innerHTML = l.length ? `<span class="place-side-title">Favorites</span><div class="chips">${l.map((p, i) => `<button type="button" class="chip fav" data-act="pickFav" data-field="${f}" data-i="${i}" title="${esc(p.label)}">★ ${esc(shortPlace(p.label))}</button>`).join('')}</div>` : '';
+}
 const presetChips = f => Object.keys(PLACES).map(p => `<button type="button" class="chip" data-act="pickPreset" data-field="${f}" data-name="${esc(p)}">${esc(p)}</button>`).join('');
 const placeField = (f, text) => `<div class="place" data-place="${f}">
   <label for="${f}Search">${text}</label>
   <input type="search" id="${f}Search" placeholder="Search a place or address" autocomplete="off" data-oninput="placeSearch">
   <input type="hidden" id="${f}" name="${f}"><input type="hidden" id="${f}Lat" name="${f}Lat"><input type="hidden" id="${f}Lng" name="${f}Lng">
-  <p class="place-picked" id="${f}Picked" aria-live="polite" hidden></p>
+  <div class="place-picked" id="${f}Picked" hidden><span id="${f}PickedText" aria-live="polite"></span><button type="button" class="link place-fav-btn" id="${f}Fav" data-act="favPick" data-field="${f}"></button></div>
   <div class="place-list" id="${f}List" role="listbox" aria-label="${text} search results" hidden></div>
-  <details class="place-presets"><summary>Quick pick: common places</summary><div class="chips">${presetChips(f)}</div></details>
+  <div class="place-favs" id="${f}Favs" hidden></div>
+  <div class="place-presets"><span class="place-side-title">Quick pick</span><div class="chips">${presetChips(f)}</div></div>
 </div>`;
 function clearPlace(field) {
   const g = id => document.getElementById(id);
   if (!g(field)) return;
   g(field).value = ''; g(field + 'Lat').value = ''; g(field + 'Lng').value = '';
-  const picked = g(field + 'Picked'); picked.textContent = ''; picked.hidden = true;
+  g(field + 'Picked').hidden = true;
+  const pt = g(field + 'PickedText'); if (pt) pt.textContent = '';
   const list = g(field + 'List'); list.hidden = true; list.innerHTML = '';
   S.placeResults[field] = [];
 }
@@ -442,7 +483,10 @@ function setPlace(field, p, quiet) {
     document.getElementById(field).value = p.label;
     document.getElementById(field + 'Lat').value = p.lat;
     document.getElementById(field + 'Lng').value = p.lng;
-    const picked = document.getElementById(field + 'Picked'); picked.textContent = 'Picked: ' + p.label; picked.hidden = false;
+    document.getElementById(field + 'Picked').hidden = false;
+    document.getElementById(field + 'PickedText').textContent = 'Picked: ' + p.label;
+    const fb = document.getElementById(field + 'Fav');
+    fb.textContent = isFav(p) ? '★ In favorites. Tap to remove' : '☆ Add to favorites';
     const s = document.getElementById(field + 'Search'); if (s) s.value = '';
   }
   clearTimeout(S.placeTimers[field]);
@@ -596,9 +640,21 @@ const A = {
   bookNext: () => { if (bookCheck(S.bookStep)) { S.bookStep++; bookStepView(); } },
   pickPlace: el => { const p = (S.placeResults[el.dataset.field] || [])[Number(el.dataset.i)]; if (p) setPlace(el.dataset.field, p); },
   pickPreset: el => setPlace(el.dataset.field, preset(el.dataset.name)),
+  pickFav: el => { const p = favList()[Number(el.dataset.i)]; if (p) setPlace(el.dataset.field, p); },
+  favPick: el => {
+    const form = $('form[data-form=book]'); if (!form) return;
+    const d = Object.fromEntries(new FormData(form)), f = el.dataset.field;
+    if (!hasPlace(d, f)) return;
+    const p = chosenPlace(d, f);
+    toggleFav(p);
+    el.textContent = isFav(p) ? '★ In favorites. Tap to remove' : '☆ Add to favorites';
+    showFavs('pickup'); showFavs('dropoff');
+    toast(isFav(p) ? 'Saved to favorites' : 'Removed from favorites');
+  },
   bookPrev: () => { if (S.bookStep > 1) { S.bookStep--; bookStepView(); } },
-  a11yBig: () => { S.a11y.big = !S.a11y.big; saveA11y(); redraw(); },
-  a11yDark: () => { S.a11y.dark = !S.a11y.dark; saveA11y(); redraw(); },
+  a11yDark: () => { S.a11y.dark = !S.a11y.dark; saveA11y(); redraw(); if ($('#dlg').open) openMenu(); },
+  menu: () => openMenu(),
+  aboutApp, customerService,
   track: el => { S.view = { name: 'track', id: el.dataset.id }; show(); },
   share: () => {
     if (!navigator.geolocation) return toast('This device does not support GPS');

@@ -138,8 +138,8 @@ these become extra columns or a small child table of `users` (the ERD has 15 ent
   1 Trip, 2 Dates, 3 Contract, 4 Confirm. Each Next button checks the inputs and shows a simple message if
   something is missing. Before the booking is saved, a "Confirm booking?" dialog shows the summary and the
   typed name. The data sent to the server is the same as before, so the DFD arrows and data stores do not change.
-- **Display settings (Dark mode, Bigger text):** these are saved only in the browser (`localStorage`, key
-  `rh_a11y`). They are not sent to the server, so they are not a data flow and need no data store.
+- **Display settings (Dark mode) and favorite places:** these are saved only in the browser (`localStorage`, keys
+  `rh_a11y` and `rh_fav_places`). They are not sent to the server, so they are not a data flow and need no data store.
 
 ### 2.5 Backup and restore of data stores and documents (no new data flow)
 

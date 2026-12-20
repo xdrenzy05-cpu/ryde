@@ -49,6 +49,11 @@ table{width:100%;border-collapse:collapse;font-size:15px} th,td{text-align:left;
 .btn.sm{min-height:48px;padding:0 18px;font-size:15px}
 .btn.block{width:100%}
 .link{background:none;border:0;padding:10px 0;color:var(--ink);font:700 15px Barlow,sans-serif;cursor:pointer;text-decoration:underline;text-decoration-color:var(--orange);text-decoration-thickness:3px;text-underline-offset:3px}
+.menu-btn{min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:700 14px Barlow,sans-serif;cursor:pointer}
+.menu-btn:hover{border-color:var(--ink)}
+.menu-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;padding:0 16px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:700 16px Barlow,sans-serif;text-align:left;cursor:pointer}
+.menu-item:hover{border-color:var(--ink)}
+dialog a{color:var(--ink);font-weight:700}
 .back{margin-bottom:4px}
 .chip{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--cream-2);color:var(--ink);font-weight:700;font-size:14px}
 .chip.s-available,.chip.s-approved,.chip.s-verified,.chip.s-completed,.chip.s-paid{background:var(--ok);color:var(--ok-ink)}
@@ -69,14 +74,16 @@ input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;accen
 .opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .two{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 /* pick-up and drop-off place search */
-.place-picked{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--orange-soft);color:#5A3200;font:600 14px/1.35 Barlow,sans-serif;overflow-wrap:anywhere}
+.place-picked{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--orange-soft);color:#5A3200;font:600 14px/1.35 Barlow,sans-serif;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.place-fav-btn{padding:4px 0;font-size:14px;text-decoration-thickness:2px;color:#5A3200}
+.place-favs{margin-top:10px}
+.place-side-title{display:block;font:800 14px Barlow,sans-serif;color:var(--ink);margin-bottom:6px}
+.chip.fav{background:var(--ink);color:var(--orange);border:0;cursor:pointer;font-family:inherit}
 .place-list{margin-top:8px;display:grid;gap:8px;max-height:260px;overflow:auto}
 .place-opt{display:block;width:100%;min-height:48px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:600 15px/1.35 Barlow,sans-serif;text-align:left;cursor:pointer}
 .place-opt:hover{border-color:var(--ink)}
 .place-list .pad{padding:8px 4px;margin:0}
-.place-presets{margin-top:8px}
-.place-presets summary{font:700 14px Barlow,sans-serif;color:var(--muted);cursor:pointer;padding:4px 0}
-.place-presets .chips{margin-top:8px}
+.place-presets{margin-top:10px}
 .contract{background:var(--cream-2);border-radius:14px;padding:14px;font-size:15px;color:#3A362F}
 
 /* tabs: floating bar on phones, inline on desktop */
@@ -155,14 +162,13 @@ dialog img{width:100%;border-radius:14px}
 @media(min-width:700px){.sheet{align-items:center}.sheet-panel{border-radius:24px}}
 @media(prefers-reduced-motion:reduce){.sheet-panel{animation:none}}
 
-/* display settings: bigger text and dark mode (see app.js a11yBar) */
+/* display settings: dark mode (see app.js a11yBar and openMenu) */
 [hidden]{display:none !important}
 .a11y{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:1100px;margin:0 auto;padding:0 18px 8px}
 .auth .a11y{padding:0}
 .a11y-btn{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:700 14px Barlow,sans-serif;cursor:pointer}
 .a11y-btn:hover{border-color:var(--ink)}
 .a11y-btn[aria-pressed=true]{background:var(--ink);color:var(--orange);border-color:var(--ink)}
-html.a11y-big body{zoom:1.2}
 
 /* guided booking flow: stepper, steps, error box */
 .stepper{display:flex;gap:6px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
@@ -226,6 +232,12 @@ html.a11y-dark .pk-opt.on{border-color:#FB9A0B;background:#3A2D14}
 html.a11y-dark .place-opt{background:#1C1F1D;color:#fff;border-color:#4A4F4C}
 html.a11y-dark .place-opt:hover{border-color:#FB9A0B}
 html.a11y-dark .place-picked{background:#3A2D14;color:#FFD08A}
+html.a11y-dark .place-fav-btn{color:#FFD08A}
+html.a11y-dark .place-side-title{color:#fff}
+html.a11y-dark .chip.fav{background:#FB9A0B;color:#121413}
+html.a11y-dark .menu-btn,html.a11y-dark .menu-item{background:#262A28;color:#fff;border-color:#4A4F4C}
+html.a11y-dark .menu-btn:hover,html.a11y-dark .menu-item:hover{border-color:#FB9A0B}
+html.a11y-dark dialog a{color:#FB9A0B}
 html.a11y-dark .pk-opt i{border-color:#4A4F4C}
 html.a11y-dark .day{background:#262A28;color:#fff;border-color:#262A28}
 html.a11y-dark .day.today{border-color:#FB9A0B}

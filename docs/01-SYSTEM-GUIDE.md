@@ -210,8 +210,9 @@ This is the extra requirement for **With driver** bookings. **Self-drive** booki
    - Step 1 Trip: Service (Moving / Hauling / Travel; a Truck only has Moving or Hauling),
      Rental option (**Self-drive** or **With driver**), pick-up and drop-off places.
      Each place has a search box: the renter types a place or address (3 or more letters) and picks a
-     result from the list, which shows the name and the full address. The 8 preset Luzon places
-     (`PLACES` in app.js) are still there under "Quick pick: common places".
+     result from the list, which shows the name and the full address.      The 8 preset Luzon places
+     (`PLACES` in app.js) are still there under "Quick pick". A picked place can be saved with
+     **Add to favorites**; favorites show as chips above Quick pick.
      `GET /api/places?q=...` asks OpenStreetMap Nominatim (free, no API key, Philippines only, 5 results,
      1 request per second with a small cache) and returns `{ label, lat, lng }`. The label can be up to
      120 characters, so the driver sees the full address of the pick-up and drop-off.
@@ -408,8 +409,12 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
 - `clearTimers()` stops polling intervals and removes the Leaflet map when leaving a screen.
 - `esc()` escapes text before inserting into HTML, to block script injection (XSS).
 - `resize()` shrinks photos in the browser before upload.
-- `S.a11y` holds the display settings: `big` (Bigger text) and `dark` (Dark mode). `applyA11y()` adds
-  `a11y-big` and/or `a11y-dark` to `<html>`, and `saveA11y()` saves them in `localStorage['rh_a11y']`.
+- `S.a11y` holds the display setting `dark` (Dark mode). `applyA11y()` adds `a11y-dark` to `<html>`,
+  and `saveA11y()` saves it in `localStorage['rh_a11y']`. The toggle is inside the **Menu** on the top bar
+  (`openMenu()` in app.js); the login screen has its own Dark mode button (`a11yBar()`).
+- Menu items: **Dark mode**, **About the app** (`aboutApp()`), and **Customer service** (`customerService()`).
+- Favorite places are saved in `localStorage['rh_fav_places']`, per account email, up to 8 places.
+  `toggleFav()`, `isFav()`, `showFavs()` and the actions `pickFav` / `favPick` handle them.
   Dark mode only changes CSS colors: text becomes white, background dark gray, black buttons and tiles become
   orange, and the logo is inverted with `filter`. Photos and the map are not changed.
 - `confirmDlg(title, html, onYes, yesText)` opens `#dlg` as a yes/no dialog. It is used before signing a
