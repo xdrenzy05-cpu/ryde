@@ -70,7 +70,7 @@ function confirmDlg(title, html, onYes, yesText = 'Confirm') {
   d.showModal();
 }
 
-/* ---------- menu: dark mode, about the app, customer service ---------- */
+/* ---------- menu: dark mode, about the app, customer service, log out ---------- */
 function openDlg(html) {
   const d = $('#dlg');
   d.innerHTML = html;
@@ -81,6 +81,7 @@ function openMenu() {
     <button type="button" class="menu-item" data-act="a11yDark">Dark mode <span class="chip">${S.a11y.dark ? 'On' : 'Off'}</span></button>
     <button type="button" class="menu-item" data-act="aboutApp">About the app</button>
     <button type="button" class="menu-item" data-act="customerService">Customer service</button>
+    <button type="button" class="menu-item" data-act="logout">Log out</button>
     <button type="button" class="btn btn2" data-act="closeDlg">Close</button></div>`);
 }
 function aboutApp() {
@@ -152,6 +153,7 @@ function finishLogin(r) {
   S.twoFA = null; S.auth = 'login'; go();
 }
 function logout() {
+  const d = $('#dlg'); if (d.open) d.close();
   localStorage.removeItem('rh_token'); S.token = null; S.user = null; S.view = null; S.twoFA = null; clearTimers(); authScreen();
 }
 function go() { S.tab = TABS[S.user.role][0][0]; S.view = null; show(); }
@@ -164,7 +166,7 @@ const TABS = {
 };
 function shell(content) {
   return `<header class="top"><img class="brand-mark" src="logo-mark.png" alt="RydeHaul">
-  <div class="who"><span>${esc(S.user.name)}</span><button class="link" data-act="logout">Log out</button><button type="button" class="menu-btn" data-act="menu" aria-haspopup="dialog">☰ Menu</button></div></header>
+  <div class="who"><span>${esc(S.user.name)}</span><button type="button" class="menu-btn" data-act="menu" aria-haspopup="dialog">☰ Menu</button></div></header>
   <nav class="tabs" aria-label="Main">${TABS[S.user.role].map(t => `<button class="${S.tab === t[0] && !S.view ? 'on' : ''}" data-act="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</nav>
   <main id="main">${content}</main>`;
 }

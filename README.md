@@ -56,7 +56,7 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - **Self-drive vs With driver** = both need a verified renter. A **With driver** booking also needs a verified driver profile of that vehicle's owner. The owner or an admin can verify the driver license.
 - **Contract** = the typed name, date, terms version, driver (if any), and a SHA-256 fingerprint are saved with each booking.
 - **Guided booking** = the Book screen has 4 short steps (1 Trip, 2 Dates, 3 Contract, 4 Confirm) with a progress bar, simple error messages, and a "Confirm booking?" dialog before the booking is sent.
-- **Dark mode** = button inside the **Menu** on the top bar (the login screen has the same button). In dark mode, text turns white, the background turns dark gray, buttons and tiles turn orange, and the logo is inverted to white. Photos and the map keep their normal colors. The setting is saved in the browser only. The **Menu** also has **About the app** and **Customer service**.
+- **Dark mode** = button inside the **Menu** on the top bar (the login screen has the same button). In dark mode, text turns white, the background turns dark gray, buttons and tiles turn orange, and the logo is inverted to white. Photos and the map keep their normal colors. The setting is saved in the browser only. The **Menu** also has **About the app**, **Customer service**, and **Log out**.
 - **Place search** = search box for pick-up and drop-off (OpenStreetMap, free). **Quick pick** chips show the 8 preset places. A picked place can be saved with **Add to favorites**; favorites are kept in this browser for that account.
 - **Favorites** = saved places shown under the pick-up and drop-off search boxes. Tap a favorite chip to use it again.
 

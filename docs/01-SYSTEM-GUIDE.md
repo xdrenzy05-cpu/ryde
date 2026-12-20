@@ -412,7 +412,7 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
 - `S.a11y` holds the display setting `dark` (Dark mode). `applyA11y()` adds `a11y-dark` to `<html>`,
   and `saveA11y()` saves it in `localStorage['rh_a11y']`. The toggle is inside the **Menu** on the top bar
   (`openMenu()` in app.js); the login screen has its own Dark mode button (`a11yBar()`).
-- Menu items: **Dark mode**, **About the app** (`aboutApp()`), and **Customer service** (`customerService()`).
+- Menu items: **Dark mode**, **About the app** (`aboutApp()`), **Customer service** (`customerService()`), and **Log out** (`logout()`).
 - Favorite places are saved in `localStorage['rh_fav_places']`, per account email, up to 8 places.
   `toggleFav()`, `isFav()`, `showFavs()` and the actions `pickFav` / `favPick` handle them.
   Dark mode only changes CSS colors: text becomes white, background dark gray, black buttons and tiles become
