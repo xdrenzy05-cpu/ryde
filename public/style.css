@@ -53,6 +53,8 @@ table{width:100%;border-collapse:collapse;font-size:15px} th,td{text-align:left;
 .menu-btn:hover{border-color:var(--ink)}
 .menu-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;padding:0 16px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:700 16px Barlow,sans-serif;text-align:left;cursor:pointer}
 .menu-item:hover{border-color:var(--ink)}
+.menu-item.logout{background:var(--bad);color:var(--bad-ink);border-color:#D9482B}
+.menu-item.logout:hover{border-color:#8F2A12}
 dialog a{color:var(--ink);font-weight:700}
 .back{margin-bottom:4px}
 .chip{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--cream-2);color:var(--ink);font-weight:700;font-size:14px}
@@ -237,6 +239,8 @@ html.a11y-dark .place-side-title{color:#fff}
 html.a11y-dark .chip.fav{background:#FB9A0B;color:#121413}
 html.a11y-dark .menu-btn,html.a11y-dark .menu-item{background:#262A28;color:#fff;border-color:#4A4F4C}
 html.a11y-dark .menu-btn:hover,html.a11y-dark .menu-item:hover{border-color:#FB9A0B}
+html.a11y-dark .menu-item.logout{background:#4A1200;color:#FFD6CC;border-color:#D9482B}
+html.a11y-dark .menu-item.logout:hover{border-color:#FF8A70}
 html.a11y-dark dialog a{color:#FB9A0B}
 html.a11y-dark .pk-opt i{border-color:#4A4F4C}
 html.a11y-dark .day{background:#262A28;color:#fff;border-color:#262A28}
