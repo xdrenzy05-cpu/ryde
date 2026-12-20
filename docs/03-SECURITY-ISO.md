@@ -156,7 +156,7 @@ Full certification is not claimed; this mapping table shows how the system align
 | A.8.5 | Secure authentication | scrypt hashing, signed expiring tokens, 2FA (TOTP authenticator app + one-time recovery codes) for all three roles, trusted browser for 30 days with remove option in Profile, 10-character password with letters and numbers, login and 2FA rate limits, timing-safe checks |
 | A.8.7 | Protection against malware | Uploads are validated as real images with size limits; no executable content accepted |
 | A.8.12 | Data leakage prevention | Documents encrypted at rest; no document is served by the static file server; error messages hide internals |
-| A.8.13 | Information backup | Prototype: copy the `data/` folder (including `.secret`). Recommendation for production: scheduled MySQL backup + encrypted backup storage |
+| A.8.13 | Information backup | Every save keeps 3 rotated copies of `db.json` (`bak1` to `bak3`); on startup a corrupted or missing `db.json` is restored from the newest valid copy (bad file kept as `.corrupt-<time>`). Each encrypted document (`.enc`) also keeps 3 rotated copies in `data/upload-backups/`; when a document is opened and the live file is corrupted or missing, the newest backup that decrypts is restored automatically (bad file kept as `.corrupt-<time>`). Manual full backup of the `data/` folder including `.secret` and uploads: `npm run backup` (keeps the newest 5 in `backups/`). Recommendation for production: scheduled off-site encrypted MySQL backup |
 | A.8.15 | Logging | Audit log for login, 2FA setup/success/failure/recovery, ID/OR-CR/driver-license views and decisions, booking changes, returns |
 | A.8.24 | Use of cryptography | scrypt passwords, HMAC-SHA256 tokens, AES-256-GCM files, SHA-256 contract fingerprint |
 | A.8.25 | Secure development life cycle | Simple plan-do-check: requirements → code → `npm test` 53 checks → review |
@@ -165,7 +165,7 @@ Full certification is not claimed; this mapping table shows how the system align
 
 Controls we do **not** fully implement:
 - Full ISMS documents (policies, risk register, internal audit) — outside the prototype scope.
-- Automatic encrypted backups, intrusion detection, external security audit, hardware security keys or passkeys.
+- Automatic off-site encrypted backups (the prototype only keeps local rotated copies and a manual `npm run backup`), intrusion detection, external security audit, hardware security keys or passkeys.
 - HTTPS in local demo (needed in real deployment; use the hosting provider's certificate).
 
 ---

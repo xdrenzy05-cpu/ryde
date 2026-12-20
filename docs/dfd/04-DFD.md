@@ -78,6 +78,8 @@ status from D2 RENTER_VERIFICATIONS, and then saves the new booking in D6 BOOKIN
 - To keep the figure clear, the audit arrows from processes 1.0 to 8.0 to process 9.0 are left out, and some
   secondary lookups are described in the tables below. The tables are the complete list.
 
+![Figure 4. DFD Level 1](figures/Figure-4-DFD-Level-1.png)
+
 ### 2.1 Processes in the Level 1 DFD
 
 | Process | What it does | Main inputs (arrows in) | Main outputs (arrows out) | Reads / writes |
@@ -139,6 +141,23 @@ these become extra columns or a small child table of `users` (the ERD has 15 ent
 - **Display settings (Dark mode, Bigger text):** these are saved only in the browser (`localStorage`, key
   `rh_a11y`). They are not sent to the server, so they are not a data flow and need no data store.
 
+### 2.5 Backup and restore of data stores and documents (no new data flow)
+
+Backup happens inside the system. No process, no data store, and no arrow change in Figure 3 or Figure 4.
+
+- **Database backup (D1 to D15):** all 15 data stores are saved together in `data/db.json`. Every save keeps
+  the 3 previous copies (`db.json.bak1` to `.bak3`). If `db.json` is corrupted or missing, the server starts
+  with the newest copy that is still valid, writes it back to `db.json`, and keeps the bad file as
+  `db.json.corrupt-<time>` (process 1.0 to 9.0 then read and write the restored data as usual).
+- **Document backup (uploaded files):** the photos saved by process 2.0 (ID, selfie), 3.0 (OR, CR), and 4.0
+  (driver license) are encrypted `.enc` files in `data/uploads/`. Each file keeps the 3 previous copies in
+  `data/upload-backups/` (`bak1` to `bak3`). When a process opens a document and the live file is corrupted or
+  missing, the system restores the newest copy that still decrypts and writes it back to `data/uploads/`. The
+  bad file is kept as `.corrupt-<time>`.
+- **Manual backup:** `npm run backup` copies the whole `data/` folder (database, encrypted documents,
+  `.secret`) to `backups/data-<date-time>/` and keeps the newest 5. See `docs/01-SYSTEM-GUIDE.md`,
+  "Backups and restore".
+
 ---
 
 ## 3. What changed from the old DFD (for the paper later)
@@ -151,6 +170,7 @@ these become extra columns or a small child table of `users` (the ERD has 15 ent
 | Level 1 process 5.0 | Booking form | Guided 4-step booking flow with final confirmation dialog; same data flows |
 | Level 1 data stores | D1 to D15 | Still D1 to D15. 2FA data is saved inside **D1 USERS**. No new table, so the ERD still matches. |
 | Level 1 drawing | Tables only (no picture) | Full picture: `figures/Figure-4-DFD-Level-1.png/.svg` (plus the same tables in section 2) |
+| Backup of data stores and documents | One copy of each file | Each data store file and each uploaded document keeps 3 rotated backup copies inside the system; the newest valid copy is restored automatically when a file is corrupted or missing (no new process, no new store) |
 
 The ERD does **not** change. It still has 15 entities, which match the 15 data stores D1 to D15
 (see `docs/02-DATABASE-ERD.md`).
@@ -169,3 +189,8 @@ The ERD does **not** change. It still has 15 entities, which match the 15 data s
    and a trusted browser for 30 days. The 2FA data is kept inside D1 USERS, so the 15 data stores still match
    the 15 ERD tables."
 6. **Table of Figures:** Figure 3 Context Diagram, Figure 4 DFD Level 1, Figure 5 ERD.
+7. **Backup (if the panel asks "what if the database or the documents get corrupted?"):** "Backup is inside the
+   system, so the DFD does not change. Every save keeps 3 previous copies of the database (D1 to D15 are stored
+   in one file, `db.json`), and every uploaded document (OR, CR, license, ID, selfie) keeps 3 previous copies
+   too. When a file is corrupted or missing, the server restores the newest valid copy. `npm run backup` copies
+   the whole data folder (database, encrypted documents, secret key) to the backups folder."

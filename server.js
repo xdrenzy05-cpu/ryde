@@ -14,6 +14,7 @@ const PORT = process.env.PORT || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA, 'db.json');
 const UPLOADS = path.join(DATA, 'uploads');
+const UPLOAD_BAK = path.join(DATA, 'upload-backups'); // previous copies of the .enc documents
 const PUB = path.join(__dirname, 'public');
 
 // The secret signs login tokens and encrypts uploaded documents.
@@ -44,24 +45,70 @@ const str = x => String(x ?? '').trim();
 const round = (n, d = 0) => Math.round(n * 10 ** d) / 10 ** d;
 const bad = (status, msg) => { const e = new Error(msg); e.status = status; throw e; };
 
-/* ---------- storage (JSON file, atomic save) ---------- */
+/* ---------- storage (JSON file, atomic save, rotated backups) ----------
+ * Every save keeps the 3 previous copies of db.json:
+ *   data/db.json.bak1 (newest)  data/db.json.bak2  data/db.json.bak3 (oldest)
+ * On startup, if db.json is corrupted or missing, the server uses the newest
+ * backup that is still valid JSON and writes it back to db.json.
+ */
+const BACKUPS = [DB_FILE + '.bak1', DB_FILE + '.bak2', DB_FILE + '.bak3'];
 let db;
-function save() {
+
+function readDb(file) { // returns the data, or null if the file is missing or broken
+  try {
+    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!d || !Array.isArray(d.users) || !Array.isArray(d.vehicles) || !Array.isArray(d.bookings)) return null;
+    return d;
+  } catch { return null; }
+}
+function migrate() {
+  // small migration so an old data folder still works after this update
+  db.audit = db.audit || [];
+  db.drivers = db.drivers || [];
+  db.vehicles.forEach(v => { if (!v.docsStatus) v.docsStatus = 'verified'; });
+}
+function rotateBackups() {
+  try {
+    if (!fs.existsSync(DB_FILE) || !readDb(DB_FILE)) return; // never copy a broken file into the backups
+    for (let i = BACKUPS.length - 1; i > 0; i--) {
+      if (!fs.existsSync(BACKUPS[i - 1])) continue;
+      if (fs.existsSync(BACKUPS[i])) fs.unlinkSync(BACKUPS[i]);
+      fs.renameSync(BACKUPS[i - 1], BACKUPS[i]);
+    }
+    fs.copyFileSync(DB_FILE, BACKUPS[0]);
+  } catch (e) { console.error('Backup rotate failed:', e.message); }
+}
+function writeDb() { // atomic: write a temp file, then rename it over db.json
   fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DB_FILE);
 }
+function save() {
+  rotateBackups();
+  writeDb();
+}
 function load() {
+  let note = '';
   if (fs.existsSync(DB_FILE)) {
-    db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    // small migration so an old data folder still works after this update
-    db.audit = db.audit || [];
-    db.drivers = db.drivers || [];
-    db.vehicles.forEach(v => { if (!v.docsStatus) v.docsStatus = 'verified'; });
-    return;
+    const d = readDb(DB_FILE);
+    if (d) { db = d; migrate(); return; }
+    const bad = DB_FILE + '.corrupt-' + Date.now();
+    try { fs.renameSync(DB_FILE, bad); } catch { /* keep going */ }
+    console.error('WARNING: data/db.json is corrupted. The bad file is kept as ' + path.basename(bad));
+  } else {
+    note = 'data/db.json is missing.';
   }
-  db = seed(); save();
+  for (const f of BACKUPS) {
+    const b = readDb(f);
+    if (b) {
+      db = b; migrate(); writeDb();
+      console.log((note ? note + ' ' : '') + 'Restored data from backup ' + path.basename(f));
+      return;
+    }
+  }
+  if (!note) console.error('WARNING: no valid backup was found. Starting again with the demo data.');
+  db = seed(); writeDb();
 }
 
 /* ---------- security: password hashing and signed tokens ---------- */
@@ -267,14 +314,59 @@ function decryptText(buf) {
   const d = crypto.createDecipheriv('aes-256-gcm', FILE_KEY, iv); d.setAuthTag(tag);
   return Buffer.concat([d.update(enc), d.final()]).toString('utf8');
 }
+// Every .enc document keeps the 3 previous copies in data/upload-backups/:
+//   <name>.enc.bak1 (newest) ... <name>.enc.bak3 (oldest)
+function readDocFile(file) { // returns the document, or null if the file is missing or broken
+  try { return JSON.parse(decryptText(fs.readFileSync(file))); } catch { return null; }
+}
+function writeDocFile(file, buf) { // atomic: write a temp file, then rename it
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, buf);
+  fs.renameSync(tmp, file);
+}
+function docBackups(base) {
+  return [1, 2, 3].map(i => path.join(UPLOAD_BAK, base + '.enc.bak' + i));
+}
 function saveDoc(name, doc) {
-  fs.mkdirSync(UPLOADS, { recursive: true });
-  fs.writeFileSync(path.join(UPLOADS, path.basename(name) + '.enc'), encryptText(JSON.stringify(doc)));
+  const base = path.basename(name);
+  const f = path.join(UPLOADS, base + '.enc');
+  try {
+    // keep the old version only if it can still be read (recovers after corruption and avoids bad backups)
+    if (fs.existsSync(f) && readDocFile(f)) {
+      fs.mkdirSync(UPLOAD_BAK, { recursive: true });
+      const b = docBackups(base);
+      for (let i = b.length - 1; i > 0; i--) {
+        if (!fs.existsSync(b[i - 1])) continue;
+        if (fs.existsSync(b[i])) fs.unlinkSync(b[i]);
+        fs.renameSync(b[i - 1], b[i]);
+      }
+      fs.copyFileSync(f, b[0]);
+    }
+  } catch (e) { console.error('Document backup failed:', e.message); }
+  writeDocFile(f, encryptText(JSON.stringify(doc)));
 }
 function loadDoc(name) {
-  const f = path.join(UPLOADS, path.basename(name) + '.enc');
-  if (!fs.existsSync(f)) bad(404, 'No document uploaded');
-  try { return JSON.parse(decryptText(fs.readFileSync(f))); } catch { bad(500, 'The document cannot be read'); }
+  const base = path.basename(name);
+  const f = path.join(UPLOADS, base + '.enc');
+  const there = fs.existsSync(f);
+  if (there) {
+    const live = readDocFile(f);
+    if (live) return live;
+    const broken = f + '.corrupt-' + Date.now();
+    try { fs.renameSync(f, broken); } catch { /* keep going */ }
+    console.error('WARNING: ' + base + '.enc is corrupted. The bad file is kept as ' + path.basename(broken));
+  }
+  for (const b of docBackups(base)) { // newest backup first
+    const d = readDocFile(b);
+    if (d) {
+      try { writeDocFile(f, fs.readFileSync(b)); } catch (e) { console.error('Document restore failed:', e.message); }
+      console.log('Restored ' + base + '.enc from backup ' + path.basename(b));
+      return d;
+    }
+  }
+  if (there) bad(500, 'The document cannot be read');
+  bad(404, 'No document uploaded');
 }
 function readImage(value) { // checks the photo really is a JPG, PNG, or WEBP
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(value || ''));

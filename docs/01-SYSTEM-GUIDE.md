@@ -48,7 +48,9 @@ The admin account is created by the seed data. Registration only allows Renter o
                  v
    data/ folder
      - db.json          (all records: users, vehicles, bookings, ...)
-     - uploads/*.enc    (encrypted photos: ID, selfie, OR, CR)
+     - db.json.bak1-3   (the 3 newest previous copies of db.json)
+     - uploads/*.enc    (encrypted photos: ID, selfie, OR, CR, driver license)
+     - upload-backups/  (the 3 newest previous copies of each .enc document)
      - .secret          (random secret key for tokens and file encryption)
 ```
 
@@ -61,7 +63,8 @@ The browser app uses plain JavaScript. Maps use Leaflet + OpenStreetMap from the
 
 | File | Purpose |
 |---|---|
-| `server.js` | REST API, security checks, static file server, seed demo data |
+| `server.js` | REST API, security checks, backup rotation and restore, static file server, seed demo data |
+| `backup.js` | Manual backup of the whole `data/` folder (`npm run backup`) |
 | `public/index.html` | The single page. Loads styles, Leaflet, pickers.js, app.js |
 | `public/app.js` | All screens and browser logic (state, API calls, buttons, forms, map) |
 | `public/pickers.js` | Turns native dropdowns, date inputs, and file inputs into RydeHaul-styled buttons and bottom sheets |
@@ -82,8 +85,13 @@ Read the file from top to bottom. It is in this order:
 1. **Settings and business rules** — `PORT`, `DATA` folder paths, `DEPOSIT_RATE = 0.2`,
    `ROAD_FACTOR = 1.3`, `AVG_KMH = 50`, `GEOFENCE_COOLDOWN_MS = 2 min`, `CONTRACT_VERSION = '1.0'`.
    `loadSecret()` reads `SECRET` from the environment, or creates a random secret once in `data/.secret`.
-2. **Storage** — `load()` reads `data/db.json` (or creates seed data). `save()` writes the whole
-   object to a temp file, then renames it. Renaming is atomic, so a crash does not leave half a file.
+2. **Storage** — `writeDb()` writes the whole object to a temp file, then renames it. Renaming is atomic,
+   so a crash does not leave half a file. `save()` first calls `rotateBackups()`: the old `db.json` is copied to
+   `db.json.bak1`, `bak1` moves to `bak2`, and `bak2` moves to `bak3`. A broken `db.json` is never copied into
+   the backups. `load()` calls `readDb()` (checks JSON and the main arrays). If `db.json` is corrupted or missing,
+   `load()` looks at `bak1`, `bak2`, `bak3` in order, uses the first valid one, writes it back to `db.json`, and
+   prints a warning. The bad file is renamed to `db.json.corrupt-<time>`. If no valid backup exists, it starts
+   again with the demo data.
 3. **Security** — `hash()` and `checkPw()` use scrypt. `makeToken()` makes a token = payload + HMAC signature.
    `userFromToken()` checks the signature with `timingSafeEqual` and checks the 30-day expiry.
 4. **Geo and pricing** — `haversine()` (distance between two points), `distToRoute()` (distance from a
@@ -92,7 +100,9 @@ Read the file from top to bottom. It is in this order:
    and service reminder info. `bookingOut()` adds vehicle/renter names, ratings, and `myReview`.
    `bookingsFor(user)` returns only the bookings a user is allowed to see.
 6. **Helpers** — `audit()` records sensitive actions. `rateLimit()` stops too many login/register tries.
-   `encryptText()` / `saveDoc()` / `loadDoc()` store photos encrypted (AES-256-GCM).
+   `encryptText()` / `saveDoc()` / `loadDoc()` store photos encrypted (AES-256-GCM). `saveDoc()` keeps the 3
+   previous copies of each document in `data/upload-backups/`, and `loadDoc()` restores from the newest valid
+   backup if the live file is corrupted or missing.
    `readImage()` checks that an upload is really a JPG, PNG, or WEBP and is not too big.
    `contractHash()` makes a SHA-256 fingerprint of a signed contract.
 7. **Routes** — every API endpoint is added with `add(method, path, roles, handler)`.
@@ -420,7 +430,38 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
 | `reviews` | id, bookingId, fromId, toId, rating, text, at |
 | `audit` | id, userId, action, entityType, entityId, details, at |
 
-Files in `data/uploads/` are encrypted `.enc` files, never plain photos.
+Files in `data/uploads/` are encrypted `.enc` files, never plain photos. Their 3 previous copies are in
+`data/upload-backups/` as `<name>.enc.bak1` (newest) to `.bak3` (oldest).
+
+### Backups and restore
+
+| What | Where | How it is made |
+|---|---|---|
+| Automatic database backup (3 copies) | `data/db.json.bak1` (newest), `.bak2`, `.bak3` (oldest) | `rotateBackups()` on every `save()`. It keeps the 3 previous states, so at most the last change is lost. |
+| Automatic document backup (3 copies of each `.enc`) | `data/upload-backups/<name>.enc.bak1` (newest), `.bak2`, `.bak3` (oldest) | `saveDoc()` before writing a new upload. The old file is copied only if it can still be read (decrypts with AES-256-GCM). |
+| Manual full backup (database + photos + secret) | `backups/data-YYYYMMDD-HHMMSS/` | `npm run backup` (`backup.js`). It copies the whole `data/` folder and keeps the newest 5. |
+
+**Automatic recovery on startup:** if `db.json` cannot be read as valid JSON (corrupted), the server renames it to
+`db.json.corrupt-<time>`, restores the newest valid backup, writes it back to `db.json`, and prints a message
+(`Restored data from backup db.json.bak1`). If `db.json` is missing, the server restores from the newest backup
+instead of starting from demo data. If all files are bad, it prints a warning and starts with demo data.
+
+**Automatic document recovery:** every time a photo is opened, `loadDoc()` decrypts it. If the file is corrupted
+or missing, it tries the backups (`bak1`, then `bak2`, then `bak3`). The first valid one is written back to
+`data/uploads/`, so the photo opens again, and the server logs `Restored <name>.enc from backup <file>`. The bad
+file is kept as `<name>.enc.corrupt-<time>`. If every copy is bad, the user sees "The document cannot be read"
+(500). If no copy was ever saved, the user sees "No document uploaded" (404). Re-uploading the photo also fixes it.
+
+**Restore from a manual backup:**
+1. Stop the server (Ctrl+C).
+2. Open `backups/data-YYYYMMDD-HHMMSS/` and copy its contents (`db.json`, `.secret`, `uploads/`) into `data/`.
+3. Start the server again (`npm start`). Your records, photos, and logins work again.
+
+Keep `data/` and `backups/` private: they hold the database, the secret, and the encrypted photos.
+The `.secret` file must go with the backup. Without it, the encrypted photos cannot be opened.
+
+**Limits:** backups are on the same computer or hosting disk only. A disk failure or a hosting reset can remove all
+of them. Copy `backups/` to another drive or cloud storage for real deployment.
 
 ---
 
@@ -430,6 +471,7 @@ Files in `data/uploads/` are encrypted `.enc` files, never plain photos.
 cd rydehaul
 npm start          # http://localhost:3000
 npm test           # 53 automatic checks
+npm run backup     # manual backup of data/ -> backups/data-<date-time>/
 ```
 
 To reset the data: close the server, delete `data/`, and run `npm start` again.

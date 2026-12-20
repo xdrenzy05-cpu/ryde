@@ -16,6 +16,17 @@ Data is saved in `data/db.json`. Uploaded photos (ID, selfie, OR, CR) are saved 
 Delete the `data` folder to reset to the demo data. On the first run the server also creates `data/.secret`
 (used to sign login tokens and lock the uploaded photos). Do not share that file.
 
+**Backup and recovery:** every save keeps the 3 previous copies of the database (`data/db.json.bak1`, `.bak2`, `.bak3`).
+If `db.json` is corrupted or missing, the server starts with the newest backup that is still valid, writes it back to
+`db.json`, and prints a warning in the terminal. The bad file is kept as `data/db.json.corrupt-<time>`.
+Each document in `data/uploads/*.enc` (ID, selfie, OR, CR, driver license) also keeps 3 previous copies in
+`data/upload-backups/` (`<name>.enc.bak1` to `.bak3`). If a document is corrupted or missing when it is opened, the
+server restores the newest valid backup, writes it back to `data/uploads/`, and keeps the bad file as
+`<name>.enc.corrupt-<time>`.
+For a full manual backup (database + encrypted photos + `.secret`), run `npm run backup`. It copies `data/` to
+`backups/data-YYYYMMDD-HHMMSS/` and keeps the newest 5. To restore: stop the server, copy the files from that folder
+back to `data/`, then start the server again. Keep the `backups/` folder private.
+
 ## Demo accounts
 | Role | Email | Password |
 |---|---|---|
@@ -48,7 +59,8 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - **Display settings** = **Bigger text** and **Dark mode** buttons on every screen (login too). In dark mode, text turns white, the background turns dark gray, buttons and tiles turn orange, and the logo is inverted to white. Photos and the map keep their normal colors. The settings are saved in the browser only.
 
 ## Project files
-- `server.js`: REST API, security, and static file server (Node built-ins only)
+- `server.js`: REST API, security, backup rotation, and static file server (Node built-ins only)
+- `backup.js`: manual backup of the whole `data/` folder (`npm run backup`)
 - `public/index.html`, `style.css`, `app.js`, `pickers.js`: the mobile-first web app
 - `tests/smoke.js`: end-to-end checks
 - `database/schema.sql`: MySQL/MariaDB table design (for the production database)
@@ -64,6 +76,7 @@ For real GPS, expose the app over HTTPS (for example with an ngrok tunnel).
 - Android-native app is not included: this is a mobile-first web app you can add to the home screen.
 - Maps need internet (OpenStreetMap tiles). Routes are straight lines, not turn-by-turn.
 - A JSON file is the database, which is fine for a prototype; the MySQL design is in `database/schema.sql`.
+- Backups stay on the same computer or hosting disk. A hosted demo with a temporary disk (like the Render free plan) can lose `data/` on redeploy, so keep a copy of `backups/` somewhere else. Production needs scheduled off-site backups.
 - There is no password reset or change-password screen yet.
 - 2FA uses an authenticator app. There is no SMS or email code yet.
 - Places are limited to Luzon presets (no ferry routes yet).
