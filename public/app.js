@@ -81,7 +81,7 @@ function openMenu() {
     <button type="button" class="menu-item" data-act="a11yDark">Dark mode <span class="chip">${S.a11y.dark ? 'On' : 'Off'}</span></button>
     <button type="button" class="menu-item" data-act="aboutApp">About the app</button>
     <button type="button" class="menu-item" data-act="customerService">Customer service</button>
-    <button type="button" class="menu-item logout" data-act="logout">Log out</button>
+    <button type="button" class="menu-item logout" data-act="logoutAsk">Log out</button>
     <button type="button" class="btn btn2" data-act="closeDlg">Close</button></div>`);
 }
 function aboutApp() {
@@ -632,6 +632,7 @@ const A = {
     toast('Browser removed. It needs the 2FA code at the next login'); show();
   },
   logout, reload: show, closeDlg: () => $('#dlg').close(),
+  logoutAsk: () => { confirmDlg('Log out?', '<p class="muted">You will need your password and 6-digit code to log in again.</p>', () => logout(), 'Yes, log out'); $('#dlgYes').classList.add('danger'); },
   tab: el => { S.tab = el.dataset.tab; S.view = null; show(); },
   back: () => { S.view = null; show(); },
   type: el => { S.type = el.dataset.type; $('#types').innerHTML = typeChips(); $('#vlist').innerHTML = vlist(); },

@@ -418,7 +418,7 @@ Ownership rules are checked inside handlers using `bookingsFor()`, vehicle `owne
   Dark mode only changes CSS colors: text becomes white, background dark gray, black buttons and tiles become
   orange, and the logo is inverted with `filter`. Photos and the map are not changed.
 - `confirmDlg(title, html, onYes, yesText)` opens `#dlg` as a yes/no dialog. It is used before signing a
-  booking, cancelling a booking, and rejecting a request.
+  booking, cancelling a booking, rejecting a request, and logging out.
 - Guided booking helpers: `BOOK_STEPS`, `bookStepView()`, `bookProblem(n)`, `bookCheck(n)`, `bookSummary()`.
 - `pickers.js` watches the page with a MutationObserver and upgrades new `<select>`, date, and file inputs.
   The real inputs stay in the form so normal form data still works. A file input becomes a "Choose photo"
