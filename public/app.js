@@ -25,6 +25,19 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).
 const eta = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3400); }
+// Copy text to the clipboard. Tries the Clipboard API first, then the older textarea way
+// for browsers and in-app browsers that block the Clipboard API.
+async function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(t); return true; } catch { /* try the older way below */ }
+  }
+  try {
+    const a = document.createElement('textarea');
+    a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.appendChild(a); a.focus(); a.select(); a.setSelectionRange(0, t.length);
+    const ok = document.execCommand('copy'); a.remove(); return ok;
+  } catch { return false; }
+}
 
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) },
@@ -622,8 +635,8 @@ const A = {
   },
   cancel2fa: () => { S.twoFA = null; S.auth = 'login'; authScreen(); },
   copyKey: async () => {
-    try { await navigator.clipboard.writeText(S.twoFA.secret); toast('Key copied. Paste it in your authenticator app'); }
-    catch { toast('Copy did not work. Select the key and copy it'); }
+    const ok = await copyText(S.twoFA?.secret || '');
+    toast(ok ? 'Key copied. Paste it in your authenticator app' : 'Copy did not work. Press and hold the key, then choose Copy');
   },
   finish2fa: () => finishLogin({ token: S.twoFA.token, user: S.twoFA.user, deviceToken: S.twoFA.deviceToken }),
   removeDevice: async el => {
