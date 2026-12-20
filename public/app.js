@@ -81,7 +81,7 @@ function openMenu() {
     <button type="button" class="menu-item" data-act="a11yDark">Dark mode <span class="chip">${S.a11y.dark ? 'On' : 'Off'}</span></button>
     <button type="button" class="menu-item" data-act="aboutApp">About the app</button>
     <button type="button" class="menu-item" data-act="customerService">Customer service</button>
-    <button type="button" class="btn btn2" data-act="menu">Close</button></div>`);
+    <button type="button" class="btn btn2" data-act="closeDlg">Close</button></div>`);
 }
 function aboutApp() {
   openDlg(`<div class="stack"><h2>About RydeHaul</h2>
